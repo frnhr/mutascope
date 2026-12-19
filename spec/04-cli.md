@@ -63,6 +63,18 @@ problem: 1 problem, 1 syncing, 1 idle
 
 Sessions are listed worst first. `mutascope status [session...]` and `--label-selector` narrow the list, as in `mutagen sync list`.
 
+## `watch`
+
+`mutascope watch` shows the `status` table and redraws it when a session changes, until interrupted. It takes the same session selection.
+
+- In a terminal the table is redrawn in place and cut to the screen, also after a resize.
+- Piped, and for now on Windows, each changed table is printed below the previous one.
+- With `--json`, each change is one line of JSON in the form of `status --json`.
+
+`watch` exits `0` when interrupted, whatever the state of the sessions, and `2` when the daemon goes away.
+
+In tables, characters that are not printable are shown as escapes such as `\n` or `\x1b`. JSON output keeps the original text.
+
 ## Not provided
 
 Create, pause, resume, flush, reset and terminate stay with `mutagen sync`. Mutascope does not alias them.
