@@ -2,11 +2,12 @@ package session
 
 // Summary reduces a set of sessions to one state and a count per state.
 type Summary struct {
-	State   State `json:"state"`
-	Problem int   `json:"problem"`
-	Syncing int   `json:"syncing"`
-	Idle    int   `json:"idle"`
-	Paused  int   `json:"paused"`
+	State      State `json:"state"`
+	Problem    int   `json:"problem"`
+	Connecting int   `json:"connecting"`
+	Syncing    int   `json:"syncing"`
+	Idle       int   `json:"idle"`
+	Paused     int   `json:"paused"`
 }
 
 // Summarize computes the summary of sessions. Paused sessions are counted but
@@ -17,6 +18,8 @@ func Summarize(sessions []Session) Summary {
 		switch session.State() {
 		case StateProblem:
 			summary.Problem++
+		case StateConnecting:
+			summary.Connecting++
 		case StateSyncing:
 			summary.Syncing++
 		case StateIdle:
@@ -28,6 +31,8 @@ func Summarize(sessions []Session) Summary {
 	switch {
 	case summary.Problem > 0:
 		summary.State = StateProblem
+	case summary.Connecting > 0:
+		summary.State = StateConnecting
 	case summary.Syncing > 0:
 		summary.State = StateSyncing
 	}

@@ -31,12 +31,15 @@ Each session has one state.
 |---|---|
 | `paused` | Paused by the user |
 | `problem` | Halted, last error set, conflicts, or scan or transition problems |
+| `connecting` | Disconnected or connecting, with no error reported |
 | `idle` | Watching for changes |
-| `syncing` | Any other status, such as connecting, scanning, reconciling or staging |
+| `syncing` | Any other status, such as scanning, reconciling or staging |
 
 The first matching row wins.
 
-`status` and `watch` reduce all sessions to one summary: `problem` if any session has a problem, else `syncing` if any is syncing, else `idle`. Paused sessions do not affect the summary.
+`status` and `watch` reduce all sessions to one summary: the first of `problem`, `connecting`, `syncing` that any session is in, else `idle`. Paused sessions do not affect the summary.
+
+Mutagen does not report why a first connection fails. A session whose endpoint is unreachable when the daemon starts therefore stays `connecting`, not `problem`. Session diagnosis will flag a session that stays there too long.
 
 ## Exit codes
 

@@ -14,8 +14,9 @@ func TestState(t *testing.T) {
 		{"watching", Session{Status: StatusWatching}, StateIdle},
 		{"scanning", Session{Status: StatusScanning}, StateSyncing},
 		{"staging", Session{Status: StatusStagingBeta}, StateSyncing},
-		{"connecting", Session{Status: StatusConnectingBeta}, StateSyncing},
-		{"disconnected before first connect", Session{Status: StatusDisconnected}, StateSyncing},
+		{"connecting", Session{Status: StatusConnectingBeta}, StateConnecting},
+		{"disconnected before first connect", Session{Status: StatusDisconnected}, StateConnecting},
+		{"reconnecting after a failure", Session{Status: StatusConnectingAlpha, LastError: "connection lost"}, StateProblem},
 		{"unknown status", Session{Status: "something-new"}, StateSyncing},
 		{"halted", Session{Status: StatusHaltedOnRootDeletion}, StateProblem},
 		{"last error", Session{Status: StatusDisconnected, LastError: "unable to connect"}, StateProblem},
@@ -37,6 +38,7 @@ func TestState(t *testing.T) {
 func TestSummarize(t *testing.T) {
 	idle := Session{Status: StatusWatching}
 	syncing := Session{Status: StatusScanning}
+	connecting := Session{Status: StatusConnectingBeta}
 	problem := Session{Status: StatusWatching, Conflicts: 1}
 	paused := Session{Paused: true}
 
@@ -48,7 +50,8 @@ func TestSummarize(t *testing.T) {
 		{"no sessions", nil, Summary{State: StateIdle}},
 		{"all idle", []Session{idle, idle}, Summary{State: StateIdle, Idle: 2}},
 		{"syncing beats idle", []Session{idle, syncing}, Summary{State: StateSyncing, Idle: 1, Syncing: 1}},
-		{"problem beats syncing", []Session{syncing, problem, idle}, Summary{State: StateProblem, Problem: 1, Syncing: 1, Idle: 1}},
+		{"connecting beats syncing", []Session{syncing, connecting}, Summary{State: StateConnecting, Connecting: 1, Syncing: 1}},
+		{"problem beats all", []Session{syncing, problem, idle, connecting}, Summary{State: StateProblem, Problem: 1, Connecting: 1, Syncing: 1, Idle: 1}},
 		{"paused does not count", []Session{paused, idle}, Summary{State: StateIdle, Idle: 1, Paused: 1}},
 		{"only paused", []Session{paused}, Summary{State: StateIdle, Paused: 1}},
 	}

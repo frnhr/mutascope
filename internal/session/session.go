@@ -32,10 +32,11 @@ type State string
 
 // The session states.
 const (
-	StatePaused  State = "paused"
-	StateProblem State = "problem"
-	StateSyncing State = "syncing"
-	StateIdle    State = "idle"
+	StatePaused     State = "paused"
+	StateProblem    State = "problem"
+	StateConnecting State = "connecting"
+	StateIdle       State = "idle"
+	StateSyncing    State = "syncing"
 )
 
 // Staging is the progress of files being transferred to an endpoint.
@@ -89,7 +90,10 @@ func (s Session) State() State {
 	if s.halted() || s.LastError != "" || s.Conflicts > 0 || s.Problems() > 0 {
 		return StateProblem
 	}
-	if s.Status == StatusWatching {
+	switch s.Status {
+	case StatusDisconnected, StatusConnectingAlpha, StatusConnectingBeta:
+		return StateConnecting
+	case StatusWatching:
 		return StateIdle
 	}
 	return StateSyncing
