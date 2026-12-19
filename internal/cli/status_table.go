@@ -26,13 +26,13 @@ func writeStatusTable(writer io.Writer, report session.Report) error {
 	for _, item := range report.Sessions {
 		rows = append(rows, []string{
 			string(item.State()),
-			printable(sessionLabel(item)),
+			printable(item.Label()),
 			printable(item.Alpha.URL),
 			printable(item.Beta.URL),
-			printable(sessionDetail(item)),
+			printable(item.Detail()),
 		})
 	}
-	_, err := fmt.Fprintf(writer, "%s\n%s\n", alignColumns(rows), summaryLine(report.Summary))
+	_, err := fmt.Fprintf(writer, "%s\n%s\n", alignColumns(rows), report.Summary)
 	return err
 }
 
@@ -87,86 +87,4 @@ func printable(text string) string {
 
 func isUnprintable(character rune) bool {
 	return !unicode.IsPrint(character)
-}
-
-// sessionLabel is the session's name, or its identifier if it has no name.
-func sessionLabel(item session.Session) string {
-	if item.Name != "" {
-		return item.Name
-	}
-	return item.Identifier
-}
-
-// sessionDetail says why a session is in its state, in a few words.
-func sessionDetail(item session.Session) string {
-	switch item.State() {
-	case session.StateProblem:
-		return problemDetail(item)
-	case session.StateConnecting:
-		return string(item.Status)
-	case session.StateSyncing:
-		return syncingDetail(item)
-	default:
-		return ""
-	}
-}
-
-func problemDetail(item session.Session) string {
-	var parts []string
-	if strings.HasPrefix(string(item.Status), "halted-") {
-		parts = append(parts, string(item.Status))
-	}
-	if item.LastError != "" {
-		firstLine, _, _ := strings.Cut(item.LastError, "\n")
-		parts = append(parts, firstLine)
-	}
-	if item.Conflicts > 0 {
-		parts = append(parts, count(item.Conflicts, "conflict"))
-	}
-	if problems := item.Problems(); problems > 0 {
-		parts = append(parts, count(problems, "problem"))
-	}
-	return strings.Join(parts, "; ")
-}
-
-func syncingDetail(item session.Session) string {
-	var staging *session.Staging
-	switch item.Status {
-	case session.StatusStagingAlpha:
-		staging = item.Alpha.Staging
-	case session.StatusStagingBeta:
-		staging = item.Beta.Staging
-	}
-	if staging == nil {
-		return string(item.Status)
-	}
-	return fmt.Sprintf("%s %d/%d files", item.Status, staging.ReceivedFiles, staging.ExpectedFiles)
-}
-
-// summaryLine reads like "problem: 1 problem, 2 syncing, 8 idle".
-func summaryLine(summary session.Summary) string {
-	var parts []string
-	for _, group := range []struct {
-		count int
-		state session.State
-	}{
-		{summary.Problem, session.StateProblem},
-		{summary.Connecting, session.StateConnecting},
-		{summary.Syncing, session.StateSyncing},
-		{summary.Idle, session.StateIdle},
-		{summary.Paused, session.StatePaused},
-	} {
-		if group.count > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", group.count, group.state))
-		}
-	}
-	return fmt.Sprintf("%s: %s", summary.State, strings.Join(parts, ", "))
-}
-
-// count formats a number with a noun, adding "s" unless the number is 1.
-func count(number uint64, noun string) string {
-	if number == 1 {
-		return "1 " + noun
-	}
-	return fmt.Sprintf("%d %ss", number, noun)
 }

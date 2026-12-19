@@ -128,42 +128,6 @@ func TestStatusWithoutSessions(t *testing.T) {
 	}
 }
 
-func TestStatusDetailOfProblems(t *testing.T) {
-	cases := []struct {
-		name    string
-		session session.Session
-		want    string
-	}{
-		{
-			"last error, first line only",
-			session.Session{Status: session.StatusDisconnected, LastError: "unable to connect to beta\nssh: timed out"},
-			"unable to connect to beta",
-		},
-		{
-			"halted",
-			session.Session{Status: session.StatusHaltedOnRootDeletion},
-			"halted-on-root-deletion",
-		},
-		{
-			"several conflicts and one problem",
-			session.Session{Status: session.StatusWatching, Conflicts: 3, Beta: session.Endpoint{TransitionProblems: 1}},
-			"3 conflicts; 1 problem",
-		},
-		{
-			"staging before progress is known",
-			session.Session{Status: session.StatusStagingAlpha},
-			"staging-alpha",
-		},
-	}
-	for _, testCase := range cases {
-		t.Run(testCase.name, func(t *testing.T) {
-			if got := sessionDetail(testCase.session); got != testCase.want {
-				t.Errorf("sessionDetail() = %q, want %q", got, testCase.want)
-			}
-		})
-	}
-}
-
 // Text from outside must not reach the terminal as control characters.
 func TestStatusTableEscapesControlCharacters(t *testing.T) {
 	hostile := session.Session{
