@@ -1,0 +1,225 @@
+package daemon
+
+import (
+	"reflect"
+	"runtime"
+	"testing"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/mutagen-io/mutagen/pkg/identifier"
+	"github.com/mutagen-io/mutagen/pkg/synchronization"
+	"github.com/mutagen-io/mutagen/pkg/synchronization/compression"
+	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
+	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
+	"github.com/mutagen-io/mutagen/pkg/url"
+
+	"github.com/frnhr/mutascope/internal/session"
+)
+
+// localPath is an absolute path on the system the tests run on. Mutagen
+// rejects a local URL whose path is not absolute there.
+func localPath() string {
+	if runtime.GOOS == "windows" {
+		return `C:\projects\web`
+	}
+	return "/projects/web"
+}
+
+// validState returns a session state that passes Mutagen's validation: a
+// local folder synchronized to an SSH host, watching for changes.
+func validState(t *testing.T) *synchronization.State {
+	t.Helper()
+	sessionIdentifier, err := identifier.New(identifier.PrefixSynchronization)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &synchronization.State{
+		Session: &synchronization.Session{
+			Identifier:   sessionIdentifier,
+			Version:      synchronization.DefaultVersion,
+			CreationTime: timestamppb.Now(),
+			Alpha: &url.URL{
+				Kind:     url.Kind_Synchronization,
+				Protocol: url.Protocol_Local,
+				Path:     localPath(),
+			},
+			Beta: &url.URL{
+				Kind:     url.Kind_Synchronization,
+				Protocol: url.Protocol_SSH,
+				User:     "dev",
+				Host:     "example.com",
+				Path:     "/srv/web",
+			},
+			Configuration:      &synchronization.Configuration{},
+			ConfigurationAlpha: &synchronization.Configuration{},
+			ConfigurationBeta:  &synchronization.Configuration{},
+			Name:               "web",
+			Labels:             map[string]string{"host": "example"},
+		},
+		Status:     synchronization.Status_Watching,
+		AlphaState: &synchronization.EndpointState{},
+		BetaState:  &synchronization.EndpointState{},
+	}
+}
+
+func TestValidStateIsValid(t *testing.T) {
+	state := validState(t)
+	if err := state.EnsureValid(); err != nil {
+		t.Fatalf("the test fixture is not a valid Mutagen state: %v", err)
+	}
+	if err := validate(state); err != nil {
+		t.Errorf("validate rejects a valid state: %v", err)
+	}
+}
+
+// A session that uses an SSPL-only feature is valid for Mutascope, although
+// Mutagen's validation rejects it in a build without SSPL code.
+func TestValidateAcceptsSSPLOnlyConfiguration(t *testing.T) {
+	state := validState(t)
+	state.Session.Configuration.CompressionAlgorithm = compression.Algorithm_AlgorithmZstandard
+	if err := state.EnsureValid(); err == nil {
+		t.Fatal("Mutagen accepts Zstandard here, so this test no longer covers the difference")
+	}
+	if err := validate(state); err != nil {
+		t.Errorf("validate rejects a session with Zstandard compression: %v", err)
+	}
+}
+
+func TestValidateRejects(t *testing.T) {
+	cases := map[string]func(*synchronization.State){
+		"nil session":        func(state *synchronization.State) { state.Session = nil },
+		"empty identifier":   func(state *synchronization.State) { state.Session.Identifier = "" },
+		"invalid identifier": func(state *synchronization.State) { state.Session.Identifier = "not-an-id" },
+		"forwarding URL": func(state *synchronization.State) {
+			state.Session.Beta = &url.URL{Kind: url.Kind_Forwarding, Protocol: url.Protocol_Local, Path: "tcp:localhost:8080"}
+		},
+		"nil alpha state":      func(state *synchronization.State) { state.AlphaState = nil },
+		"nil beta state":       func(state *synchronization.State) { state.BetaState = nil },
+		"nil alpha URL":        func(state *synchronization.State) { state.Session.Alpha = nil },
+		"unknown protocol":     func(state *synchronization.State) { state.Session.Beta.Protocol = 99 },
+		"SSH URL without host": func(state *synchronization.State) { state.Session.Beta.Host = "" },
+	}
+	for name, corrupt := range cases {
+		t.Run(name, func(t *testing.T) {
+			state := validState(t)
+			corrupt(state)
+			if err := validate(state); err == nil {
+				t.Error("validate accepted the state")
+			}
+		})
+	}
+	if err := validate(nil); err == nil {
+		t.Error("validate accepted a nil state")
+	}
+}
+
+func TestConvert(t *testing.T) {
+	state := validState(t)
+	state.Status = synchronization.Status_StagingBeta
+	state.LastError = "something failed"
+	state.SuccessfulCycles = 12
+	state.Conflicts = []*core.Conflict{{}, {}}
+	state.ExcludedConflicts = 3
+	state.AlphaState = &synchronization.EndpointState{
+		Connected:            true,
+		Scanned:              true,
+		Directories:          4,
+		Files:                100,
+		SymbolicLinks:        2,
+		TotalFileSize:        4096,
+		ScanProblems:         []*core.Problem{{Path: "a", Error: "unreadable"}},
+		ExcludedScanProblems: 5,
+	}
+	state.BetaState = &synchronization.EndpointState{
+		Connected:                  true,
+		TransitionProblems:         []*core.Problem{{Path: "b", Error: "denied"}, {Path: "c", Error: "denied"}},
+		ExcludedTransitionProblems: 1,
+		StagingProgress: &rsync.ReceiverState{
+			Path:              "assets/logo.png",
+			ReceivedFiles:     7,
+			ExpectedFiles:     20,
+			TotalReceivedSize: 2048,
+		},
+	}
+
+	want := session.Session{
+		Identifier: state.Session.Identifier,
+		Name:       "web",
+		Labels:     map[string]string{"host": "example"},
+		Alpha: session.Endpoint{
+			URL:           localPath(),
+			Connected:     true,
+			Scanned:       true,
+			Directories:   4,
+			Files:         100,
+			SymbolicLinks: 2,
+			TotalFileSize: 4096,
+			ScanProblems:  6,
+		},
+		Beta: session.Endpoint{
+			URL:                "dev@example.com:/srv/web",
+			Connected:          true,
+			TransitionProblems: 3,
+			Staging: &session.Staging{
+				Path:          "assets/logo.png",
+				ReceivedFiles: 7,
+				ExpectedFiles: 20,
+				ReceivedSize:  2048,
+			},
+		},
+		Status:           session.StatusStagingBeta,
+		LastError:        "something failed",
+		SuccessfulCycles: 12,
+		Conflicts:        5,
+	}
+	if got := convert(state); !reflect.DeepEqual(got, want) {
+		t.Errorf("convert() =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+func TestConvertPaused(t *testing.T) {
+	state := validState(t)
+	state.Session.Paused = true
+	state.Status = synchronization.Status_Disconnected
+
+	got := convert(state)
+	if !got.Paused || got.State() != session.StatePaused {
+		t.Errorf("Paused = %v, State() = %q, want a paused session", got.Paused, got.State())
+	}
+}
+
+// TestStatusNamesMatchMutagen fails when Mutagen's spelling of a status
+// differs from the constants in the session package.
+func TestStatusNamesMatchMutagen(t *testing.T) {
+	known := map[synchronization.Status]session.Status{
+		synchronization.Status_Disconnected:           session.StatusDisconnected,
+		synchronization.Status_HaltedOnRootEmptied:    session.StatusHaltedOnRootEmptied,
+		synchronization.Status_HaltedOnRootDeletion:   session.StatusHaltedOnRootDeletion,
+		synchronization.Status_HaltedOnRootTypeChange: session.StatusHaltedOnRootTypeChange,
+		synchronization.Status_ConnectingAlpha:        session.StatusConnectingAlpha,
+		synchronization.Status_ConnectingBeta:         session.StatusConnectingBeta,
+		synchronization.Status_Watching:               session.StatusWatching,
+		synchronization.Status_Scanning:               session.StatusScanning,
+		synchronization.Status_WaitingForRescan:       session.StatusWaitingForRescan,
+		synchronization.Status_Reconciling:            session.StatusReconciling,
+		synchronization.Status_StagingAlpha:           session.StatusStagingAlpha,
+		synchronization.Status_StagingBeta:            session.StatusStagingBeta,
+		synchronization.Status_Transitioning:          session.StatusTransitioning,
+		synchronization.Status_Saving:                 session.StatusSaving,
+	}
+	// Every status Mutagen defines must be in the table above.
+	for value := range synchronization.Status_name {
+		status := synchronization.Status(value)
+		want, ok := known[status]
+		if !ok {
+			t.Errorf("Mutagen status %v has no constant in the session package", status)
+			continue
+		}
+		state := validState(t)
+		state.Status = status
+		if got := convert(state).Status; got != want {
+			t.Errorf("status %v converts to %q, want %q", status, got, want)
+		}
+	}
+}

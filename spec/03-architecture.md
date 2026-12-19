@@ -31,7 +31,9 @@ Go. Two reasons decide it:
 - **Mutagen is written in Go.** Its ignore, scan and daemon-client code are importable packages (`pkg/synchronization/core/ignore`, `pkg/service/synchronization`), so Mutascope can reuse the real implementation instead of imitating it.
 - **Distribution.** One static binary per platform for macOS, Windows and Linux, with no runtime to install. Mutagen ships the same way.
 
-Mutascope is MIT-licensed, as is Mutagen's code except its `sspl` directory, which is under the Server Side Public License. Mutascope must not import anything from `sspl`.
+Mutascope is MIT-licensed, as is Mutagen's code except its `sspl` directory, which is under the Server Side Public License. Mutascope must not import anything from `sspl`. CI checks this.
+
+One consequence: Mutascope does not use Mutagen's own validation of session data. Without the SSPL code, that validation rejects every session that uses an SSPL-only feature, such as Zstandard compression.
 
 ## Core modules
 
@@ -52,6 +54,8 @@ Two candidate interfaces (see [open questions](05-open-questions.md)):
 The daemon client hides the choice from the rest of the core.
 
 Mutascope never starts the daemon. It observes; starting is Mutagen's job.
+
+A daemon client is one connection and never reconnects by itself. When the daemon goes away, the caller connects again, which repeats the version check.
 
 The gRPC client requires the daemon to be the exact Mutagen version Mutascope was built against, and fails with both version numbers otherwise. Mutagen's own CLI applies the same rule.
 

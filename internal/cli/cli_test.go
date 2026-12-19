@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/frnhr/mutascope/internal/daemon"
 )
 
 // run executes the command line and returns its exit code and output.
@@ -21,7 +23,7 @@ func TestVersion(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit code = %d, want %d (stderr: %q)", code, ExitOK, stderr)
 	}
-	if want := "mutascope dev\n"; stdout != want {
+	if want := "mutascope dev (for Mutagen " + daemon.MutagenVersion + ")\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 }
@@ -37,6 +39,9 @@ func TestVersionJSON(t *testing.T) {
 	}
 	if report.Version != "dev" {
 		t.Errorf("version = %q, want %q", report.Version, "dev")
+	}
+	if report.Mutagen != daemon.MutagenVersion {
+		t.Errorf("mutagen = %q, want %q", report.Mutagen, daemon.MutagenVersion)
 	}
 }
 

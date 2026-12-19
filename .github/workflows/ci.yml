@@ -41,3 +41,13 @@ jobs:
           version: v2.16.0
       - name: Check go.mod is tidy
         run: go mod tidy -diff
+      - name: Check no SSPL code is linked
+        run: |
+          for os in linux darwin windows; do
+            # A separate command, so that a failing "go list" fails the step.
+            packages=$(GOOS=$os go list -deps -test ./...)
+            if grep '/sspl/' <<< "$packages"; then
+              echo "SSPL-licensed Mutagen code is imported on $os"
+              exit 1
+            fi
+          done
