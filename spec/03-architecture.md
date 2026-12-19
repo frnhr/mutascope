@@ -69,3 +69,5 @@ The watcher's history is the only state Mutascope owns. Everything else is read 
 - Conflict resolver, watcher, diagnoser: integration tests against a real Mutagen daemon syncing two local folders, with conflicts and failures provoked deliberately.
 - Ignore engine: checked against a real Mutagen session on the same fixtures, which catches a mismatch between the imported packages and the installed Mutagen.
 - All tests run in CI on macOS, Windows and Linux.
+
+A test daemon is a child process (`mutagen daemon run`) with its own `MUTAGEN_DATA_DIRECTORY`. Tests never call `mutagen daemon start` or `stop`: where the daemon is registered with the system, those commands act on the user's daemon regardless of the data directory.
