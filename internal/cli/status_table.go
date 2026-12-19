@@ -3,9 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/mattn/go-runewidth"
 
@@ -26,10 +24,10 @@ func writeStatusTable(writer io.Writer, report session.Report) error {
 	for _, item := range report.Sessions {
 		rows = append(rows, []string{
 			string(item.State()),
-			printable(item.Label()),
-			printable(item.Alpha.URL),
-			printable(item.Beta.URL),
-			printable(item.Detail()),
+			session.Printable(item.Label()),
+			session.Printable(item.Alpha.URL),
+			session.Printable(item.Beta.URL),
+			session.Printable(item.Detail()),
 		})
 	}
 	_, err := fmt.Fprintf(writer, "%s\n%s\n", alignColumns(rows), report.Summary)
@@ -63,28 +61,4 @@ func alignColumns(rows [][]string) string {
 		table.WriteString("\n")
 	}
 	return table.String()
-}
-
-// printable makes text safe to print: characters that are not printable, such
-// as newlines, tabs and terminal escape sequences, are replaced by their Go
-// escapes. Without it, a file name or an error message from a remote host
-// could redraw the terminal or fake a table row.
-func printable(text string) string {
-	if !strings.ContainsFunc(text, isUnprintable) {
-		return text
-	}
-	var safe strings.Builder
-	for _, character := range text {
-		if isUnprintable(character) {
-			quoted := strconv.QuoteRuneToASCII(character)
-			safe.WriteString(quoted[1 : len(quoted)-1])
-		} else {
-			safe.WriteRune(character)
-		}
-	}
-	return safe.String()
-}
-
-func isUnprintable(character rune) bool {
-	return !unicode.IsPrint(character)
 }

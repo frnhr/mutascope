@@ -5,9 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/mutagen-io/mutagen/pkg/ipc"
@@ -22,6 +24,11 @@ type fakeDaemon struct {
 	synchronizationsvc.UnimplementedSynchronizationServer
 
 	version *daemonsvc.VersionResponse
+	// versionRequests counts Version calls, one per connection attempt.
+	versionRequests atomic.Int64
+	// failingVersions is how many of the next Version calls fail the way a
+	// vanishing daemon does.
+	failingVersions atomic.Int64
 
 	lock         sync.Mutex
 	listResponse *synchronizationsvc.ListResponse
@@ -47,6 +54,10 @@ type fakeVersionService struct {
 }
 
 func (s *fakeVersionService) Version(context.Context, *daemonsvc.VersionRequest) (*daemonsvc.VersionResponse, error) {
+	s.fake.versionRequests.Add(1)
+	if s.fake.failingVersions.Add(-1) >= 0 {
+		return nil, status.Error(codes.Unavailable, "transport is closing")
+	}
 	return s.fake.version, nil
 }
 

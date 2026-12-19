@@ -23,11 +23,16 @@ type Follower struct {
 	Endpoint string
 	// Query selects the sessions.
 	Query Query
-	// Interval is the shortest time between two updates with sessions.
+	// Interval is the shortest time between two updates with sessions from
+	// one connection. The first update after connecting again is not delayed.
 	Interval time.Duration
-	// Retry is the pause before connecting again after a failure.
+	// Retry is the pause before connecting again after a failure. Zero means
+	// DefaultRetry.
 	Retry time.Duration
 }
+
+// DefaultRetry is the pause before a Follower connects again.
+const DefaultRetry = 2 * time.Second
 
 // Run calls handle with the current sessions and then with each change, until
 // ctx ends.
@@ -36,6 +41,12 @@ type Follower struct {
 // the error, and Run keeps trying to connect. The same failure is reported
 // once, not on every attempt.
 func (f Follower) Run(ctx context.Context, handle func(Update)) {
+	// Without a pause, a missing daemon would be dialed in a tight loop.
+	retry := f.Retry
+	if retry <= 0 {
+		retry = DefaultRetry
+	}
+
 	var reported error
 	for {
 		err := f.follow(ctx, func(snapshot Snapshot) error {
@@ -56,7 +67,7 @@ func (f Follower) Run(ctx context.Context, handle func(Update)) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(f.Retry):
+		case <-time.After(retry):
 		}
 	}
 }
