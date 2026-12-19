@@ -6,7 +6,7 @@ The command is `mutascope`. It adds to `mutagen`; it does not replace it.
 
 - Every command supports `--json` for agents and scripts.
 - Commands that change anything show what they will do first and need `--yes` to proceed without a prompt.
-- Exit codes are meaningful: `0` for success or "nothing wrong", non-zero when findings exist or an action failed.
+- Exit codes are meaningful. See [exit codes](#exit-codes).
 - Sessions are addressed the way Mutagen addresses them: by name, identifier or label selector.
 
 ## Commands
@@ -22,6 +22,29 @@ The command is `mutascope`. It adds to `mutagen`; it does not replace it.
 | `mutascope ignore-test <session> <path>` | Which rule matches a path, and whether it is synced |
 | `mutascope edit <session>` | Change ignores or modes by terminate and recreate, after showing the difference |
 | `mutascope history [session]` | Timeline of sync cycles, conflicts and failures |
+
+## Session state
+
+Each session has one state.
+
+| State | When |
+|---|---|
+| `paused` | Paused by the user |
+| `problem` | Halted, last error set, conflicts, or scan or transition problems |
+| `syncing` | Connecting, scanning, reconciling, staging, transitioning or saving |
+| `idle` | Watching for changes |
+
+The first matching row wins.
+
+`status` and `watch` reduce all sessions to one summary: `problem` if any session has a problem, else `syncing` if any is syncing, else `idle`. Paused sessions do not affect the summary.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success, nothing wrong |
+| `1` | Findings exist, such as a session in `problem` |
+| `2` | The command failed, such as no running daemon |
 
 ## Not provided
 

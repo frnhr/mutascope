@@ -51,6 +51,10 @@ Two candidate interfaces (see [open questions](05-open-questions.md)):
 
 The daemon client hides the choice from the rest of the core.
 
+Mutascope never starts the daemon. It observes; starting is Mutagen's job.
+
+The gRPC client requires the daemon to be the exact Mutagen version Mutascope was built against, and fails with both version numbers otherwise. Mutagen's own CLI applies the same rule.
+
 ## State
 
 The watcher's history is the only state Mutascope owns. Everything else is read from Mutagen on demand. Mutascope never becomes a second source of truth for sessions.

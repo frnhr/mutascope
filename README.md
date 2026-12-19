@@ -26,6 +26,8 @@ Specification only. No code yet.
 - [Architecture](spec/03-architecture.md)
 - [CLI](spec/04-cli.md)
 - [Open questions](spec/05-open-questions.md)
+- [UI](spec/06-ui.md)
+- [Roadmap](spec/07-roadmap.md)
 
 ## Licence
 
