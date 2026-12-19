@@ -16,7 +16,7 @@ import (
 //
 // Names, URLs and error messages come from outside Mutascope, so every cell
 // goes through printable.
-func writeStatusTable(writer io.Writer, report statusReport) error {
+func writeStatusTable(writer io.Writer, report session.Report) error {
 	if len(report.Sessions) == 0 {
 		_, err := fmt.Fprintln(writer, "No sessions")
 		return err

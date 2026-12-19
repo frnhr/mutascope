@@ -12,6 +12,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/frnhr/mutascope/internal/daemon"
+	"github.com/frnhr/mutascope/internal/session"
 )
 
 // watchInterval is the shortest time between two updates of the view. Tests
@@ -38,7 +39,7 @@ func newWatchCommand(shared *options, connect connector) *cobra.Command {
 			}
 			defer source.Close()
 
-			var show func(statusReport) error
+			var show func(session.Report) error
 			if terminal := terminalOf(output); shared.json {
 				show = jsonLinesView(output)
 			} else if terminal != nil {
@@ -51,7 +52,7 @@ func newWatchCommand(shared *options, connect connector) *cobra.Command {
 
 			query := daemon.Query{Specifications: arguments, LabelSelector: labelSelector}
 			return daemon.Watch(ctx, source, query, watchInterval, func(snapshot daemon.Snapshot) error {
-				return show(newStatusReport(snapshot.Sessions))
+				return show(session.NewReport(snapshot.Sessions))
 			})
 		},
 	}
@@ -87,7 +88,7 @@ func screenSize(file *os.File) func() (int, int) {
 }
 
 // jsonLinesView prints each report as one line of JSON.
-func jsonLinesView(writer io.Writer) func(statusReport) error {
+func jsonLinesView(writer io.Writer) func(session.Report) error {
 	return onChange(renderJSONLine, func(line string) error {
 		_, err := io.WriteString(writer, line)
 		return err
@@ -96,7 +97,7 @@ func jsonLinesView(writer io.Writer) func(statusReport) error {
 
 // appendingView prints each report below the previous one, for output that is
 // not a terminal.
-func appendingView(writer io.Writer) func(statusReport) error {
+func appendingView(writer io.Writer) func(session.Report) error {
 	first := true
 	return onChange(renderTable, func(table string) error {
 		if !first {
@@ -111,9 +112,9 @@ func appendingView(writer io.Writer) func(statusReport) error {
 // onChange renders each report and passes the result to write, unless it is
 // identical to the one before. The daemon reports a change when any of its
 // sessions changes, including ones that are not selected or not shown.
-func onChange(render func(statusReport) (string, error), write func(string) error) func(statusReport) error {
+func onChange(render func(session.Report) (string, error), write func(string) error) func(session.Report) error {
 	var previous string
-	return func(report statusReport) error {
+	return func(report session.Report) error {
 		rendered, err := render(report)
 		if err != nil {
 			return err
@@ -126,13 +127,13 @@ func onChange(render func(statusReport) (string, error), write func(string) erro
 	}
 }
 
-func renderTable(report statusReport) (string, error) {
+func renderTable(report session.Report) (string, error) {
 	var buffer bytes.Buffer
 	err := writeStatusTable(&buffer, report)
 	return buffer.String(), err
 }
 
-func renderJSONLine(report statusReport) (string, error) {
+func renderJSONLine(report session.Report) (string, error) {
 	var buffer bytes.Buffer
 	err := json.NewEncoder(&buffer).Encode(report)
 	return buffer.String(), err

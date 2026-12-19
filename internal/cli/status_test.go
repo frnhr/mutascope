@@ -189,7 +189,7 @@ func TestStatusTableEscapesControlCharacters(t *testing.T) {
 
 	// JSON is for programs and keeps the original values.
 	_, stdout, _ = executeWith(t, source.connect, "status", "--json")
-	var report statusReport
+	var report session.Report
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
 		t.Fatal(err)
 	}
