@@ -209,11 +209,13 @@ func startDaemon(ctx context.Context, t *testing.T, endpoint string) (stop func(
 	}
 	exited := make(chan struct{})
 	go func() {
-		daemon.Wait()
+		// Stopping the daemon kills it, so an error is expected here.
+		_ = daemon.Wait()
 		close(exited)
 	}()
 	stop = sync.OnceFunc(func() {
-		daemon.Process.Kill()
+		// Killing fails only if the daemon has exited already.
+		_ = daemon.Process.Kill()
 		<-exited
 	})
 	t.Cleanup(stop)
