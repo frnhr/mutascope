@@ -3,6 +3,7 @@ module github.com/frnhr/mutascope
 go 1.26.0
 
 require (
+	github.com/mattn/go-runewidth v0.0.33
 	github.com/mutagen-io/mutagen v0.18.1
 	github.com/spf13/cobra v1.8.1
 	google.golang.org/grpc v1.67.1
@@ -11,6 +12,7 @@ require (
 
 require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
+	github.com/clipperhouse/uax29/v2 v2.2.0 // indirect
 	github.com/eknkc/basex v1.0.1 // indirect
 	github.com/go-logr/logr v0.4.0 // indirect
 	github.com/google/go-cmp v0.6.0 // indirect

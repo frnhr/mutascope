@@ -1,5 +1,7 @@
 package session
 
+import "slices"
+
 // Summary reduces a set of sessions to one state and a count per state.
 type Summary struct {
 	State      State `json:"state"`
@@ -37,4 +39,34 @@ func Summarize(sessions []Session) Summary {
 		summary.State = StateSyncing
 	}
 	return summary
+}
+
+// stateRank orders states from the one that most needs attention to the one
+// that needs none.
+func stateRank(state State) int {
+	switch state {
+	case StateProblem:
+		return 0
+	case StateConnecting:
+		return 1
+	case StateSyncing:
+		return 2
+	case StateIdle:
+		return 3
+	default:
+		return 4
+	}
+}
+
+// SortByState returns a copy of sessions ordered by state, worst first.
+// Sessions in the same state keep their order.
+func SortByState(sessions []Session) []Session {
+	sorted := slices.Clone(sessions)
+	if sorted == nil {
+		sorted = []Session{}
+	}
+	slices.SortStableFunc(sorted, func(first, second Session) int {
+		return stateRank(first.State()) - stateRank(second.State())
+	})
+	return sorted
 }

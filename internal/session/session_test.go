@@ -2,6 +2,7 @@ package session
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 )
 
@@ -78,5 +79,32 @@ func TestSessionJSONIncludesState(t *testing.T) {
 	}
 	if decoded["identifier"] != "sync_1" {
 		t.Errorf("identifier = %v, want %q", decoded["identifier"], "sync_1")
+	}
+}
+
+func TestSortByState(t *testing.T) {
+	sessions := []Session{
+		{Name: "paused", Paused: true},
+		{Name: "idle-1", Status: StatusWatching},
+		{Name: "problem", Status: StatusWatching, Conflicts: 1},
+		{Name: "idle-2", Status: StatusWatching},
+		{Name: "syncing", Status: StatusScanning},
+		{Name: "connecting", Status: StatusConnectingBeta},
+	}
+	sorted := SortByState(sessions)
+
+	var names []string
+	for _, session := range sorted {
+		names = append(names, session.Name)
+	}
+	want := []string{"problem", "connecting", "syncing", "idle-1", "idle-2", "paused"}
+	if !slices.Equal(names, want) {
+		t.Errorf("order = %v, want %v", names, want)
+	}
+	if sessions[0].Name != "paused" {
+		t.Error("SortByState changed its argument")
+	}
+	if empty := SortByState(nil); empty == nil || len(empty) != 0 {
+		t.Errorf("SortByState(nil) = %#v, want an empty, non-nil slice", empty)
 	}
 }

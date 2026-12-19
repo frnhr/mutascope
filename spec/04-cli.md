@@ -49,6 +49,20 @@ Mutagen does not report why a first connection fails. A session whose endpoint i
 | `1` | Findings exist, such as a session in `problem` |
 | `2` | The command failed, such as no running daemon |
 
+## `status`
+
+```
+$ mutascope status
+STATE    SESSION  ALPHA       BETA            DETAIL
+problem  web      /work/web   host:/srv/web   1 conflict; 2 problems
+syncing  api      /work/api   host:/srv/api   staging-beta 7/20 files
+idle     docs     /work/docs  host:/srv/docs
+
+problem: 1 problem, 1 syncing, 1 idle
+```
+
+Sessions are listed worst first. `mutascope status [session...]` and `--label-selector` narrow the list, as in `mutagen sync list`.
+
 ## Not provided
 
 Create, pause, resume, flush, reset and terminate stay with `mutagen sync`. Mutascope does not alias them.
