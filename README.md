@@ -8,7 +8,7 @@ Mutascope is an independent project. It is not affiliated with Mutagen or Docker
 
 ## Status
 
-Specification only. No code yet.
+Early development. See the [roadmap](spec/07-roadmap.md).
 
 ## What it will do
 
@@ -28,6 +28,16 @@ Specification only. No code yet.
 - [Open questions](spec/05-open-questions.md)
 - [UI](spec/06-ui.md)
 - [Roadmap](spec/07-roadmap.md)
+
+## Development
+
+Needs Go 1.26 or newer.
+
+```
+go test ./...
+go vet ./...
+go build ./cmd/mutascope
+```
 
 ## Licence
 
