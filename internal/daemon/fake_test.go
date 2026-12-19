@@ -103,7 +103,10 @@ func startFakeDaemonAt(t *testing.T, endpoint string) (*fakeDaemon, func()) {
 	server := grpc.NewServer()
 	daemonsvc.RegisterDaemonServer(server, &fakeVersionService{fake: fake})
 	synchronizationsvc.RegisterSynchronizationServer(server, fake)
-	go server.Serve(listener)
+	go func() {
+		// A server that fails to serve shows as a failed connection.
+		_ = server.Serve(listener)
+	}()
 	t.Cleanup(server.Stop)
 
 	return fake, server.Stop
