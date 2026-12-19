@@ -21,6 +21,11 @@ import (
 //go:embed frontend
 var embedded embed.FS
 
+// appIcon is rendered from frontend/favicon.svg by build/render-icon.sh.
+//
+//go:embed build/appicon.png
+var appIcon []byte
+
 // updateInterval is the shortest time between two updates of the view.
 const updateInterval = 250 * time.Millisecond
 
@@ -45,6 +50,7 @@ func main() {
 	app := application.New(application.Options{
 		Name:        "Mutascope",
 		Description: "A companion to Mutagen file synchronization",
+		Icon:        appIcon,
 		Assets: application.AssetOptions{
 			Handler: application.BundledAssetFileServer(frontend),
 		},
