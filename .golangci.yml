@@ -1,0 +1,38 @@
+# Run with: golangci-lint run
+version: "2"
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck and unused.
+  default: standard
+  enable:
+    - errorlint # Errors compared or wrapped the wrong way.
+    - gosec # Common security mistakes.
+    - misspell
+    - nilerr # An error that is checked and then dropped.
+    - nolintlint # A nolint comment must name its linter and give a reason.
+    - revive # The successor of golint.
+    - unconvert
+    - unparam
+  settings:
+    gosec:
+      excludes:
+        - G104 # Unchecked errors: errcheck covers them.
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    presets:
+      # Unchecked errors of Close, Flush, Print and the like.
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [gosec]
+
+formatters:
+  enable:
+    - gofmt
+
+issues:
+  # Report everything, not the first few of each kind.
+  max-issues-per-linter: 0
+  max-same-issues: 0
