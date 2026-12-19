@@ -1,0 +1,28 @@
+# Mutascope
+
+A companion to [Mutagen](https://mutagen.io) file synchronization: a desktop UI and a CLI for the things Mutagen's own CLI does not do.
+
+Mutagen creates, lists, pauses and terminates sync sessions well. It does not help you resolve a conflict, tell you that a folder with 900,000 files will stall a session before you create it, or notice that a session has been looping for two hours without transferring a byte. Mutascope covers that gap.
+
+Mutascope is an independent project. It is not affiliated with Mutagen or Docker.
+
+## Status
+
+Specification only. No code yet.
+
+## What it will do
+
+- **Analyze** a folder before syncing it: file counts and sizes per subfolder, suggested ignore rules, warnings.
+- **Resolve** conflicts: show both sides, pick a winner per file or in bulk.
+- **Diagnose** sessions: detect stuck and looping sessions and explain why.
+- **Test ignore rules**: which rule matches a path, and what a rule change would add or remove.
+- **Edit** a session's settings, which Mutagen can only do by terminate and recreate.
+- **Show** all sessions at a glance, live, with history.
+
+## Specification
+
+- [Overview and goals](spec/01-overview.md)
+- [Features](spec/02-features.md)
+- [Architecture](spec/03-architecture.md)
+- [CLI](spec/04-cli.md)
+- [Open questions](spec/05-open-questions.md)
