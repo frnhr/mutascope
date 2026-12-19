@@ -35,9 +35,11 @@ Needs Go 1.26 or newer.
 
 ```
 go test ./...
-go vet ./...
+golangci-lint run
 go build ./cmd/mutascope
 ```
+
+The linter is [golangci-lint](https://golangci-lint.run) 2.16.
 
 ## Licence
 
