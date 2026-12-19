@@ -26,3 +26,7 @@ Specification only. No code yet.
 - [Architecture](spec/03-architecture.md)
 - [CLI](spec/04-cli.md)
 - [Open questions](spec/05-open-questions.md)
+
+## Licence
+
+[MIT](LICENSE).

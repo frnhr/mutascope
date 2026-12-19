@@ -24,21 +24,30 @@ One core library, two thin front ends.
 
 All logic lives in the core. The CLI and the UI format its results and pass on commands; neither holds behavior of its own.
 
+## Language
+
+Go. Two reasons decide it:
+
+- **Mutagen is written in Go.** Its ignore, scan and daemon-client code are importable packages (`pkg/synchronization/core/ignore`, `pkg/service/synchronization`), so Mutascope can reuse the real implementation instead of imitating it.
+- **Distribution.** One static binary per platform for macOS, Windows and Linux, with no runtime to install. Mutagen ships the same way.
+
+Mutascope is MIT-licensed, as is Mutagen's code except its `sspl` directory, which is under the Server Side Public License. Mutascope must not import anything from `sspl`.
+
 ## Core modules
 
 - **Daemon client.** Reads session state and issues session commands.
 - **Analyzer.** Walks a folder and produces counts, sizes, suggestions and warnings. Pure filesystem work; needs no daemon.
-- **Ignore engine.** Evaluates Mutagen ignore rules against paths. Must match Mutagen's own semantics exactly.
+- **Ignore engine.** Evaluates Mutagen ignore rules against paths. A thin wrapper around Mutagen's own ignore packages, so the semantics match by construction.
 - **Conflict resolver.** Reads both sides of a conflict and applies a resolution.
 - **Watcher.** Samples session state over time and keeps a short history. Diagnosis and the timeline are built on it.
 - **Diagnoser.** Turns watcher history into findings.
 
 ## Talking to Mutagen
 
-Two candidate interfaces, to be decided (see [open questions](05-open-questions.md)):
+Two candidate interfaces (see [open questions](05-open-questions.md)):
 
+- The daemon's gRPC API over its local socket. First choice: the Go client ships with Mutagen, and `List` can wait for a state change instead of polling. Its stability across Mutagen versions is not yet confirmed.
 - The `mutagen` CLI with `--template` output. Stable and documented, but polling only.
-- The daemon's own API over its local socket. Richer and event-driven, but it must be confirmed as usable by third parties and stable across versions.
 
 The daemon client hides the choice from the rest of the core.
 
@@ -50,4 +59,5 @@ The watcher's history is the only state Mutascope owns. Everything else is read 
 
 - Analyzer and ignore engine: unit tests on fixture folders.
 - Conflict resolver, watcher, diagnoser: integration tests against a real Mutagen daemon syncing two local folders, with conflicts and failures provoked deliberately.
-- Ignore engine: checked against Mutagen itself on the same fixtures, so the two cannot drift apart unnoticed.
+- Ignore engine: checked against a real Mutagen session on the same fixtures, which catches a mismatch between the imported packages and the installed Mutagen.
+- All tests run in CI on macOS, Windows and Linux.
