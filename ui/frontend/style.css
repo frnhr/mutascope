@@ -1,0 +1,197 @@
+/* The mark colors are also defined in icon.go.
+ *
+ * Text in a state's color uses a second set, the -text colors. They keep a
+ * contrast of at least 4.5 to 1 against the background of their theme, which
+ * the mark colors do not.
+ */
+:root {
+  color-scheme: light dark;
+  --problem: #e5484d;
+  --connecting: #d98e04;
+  --syncing: #2f81f7;
+  --idle: #2fb344;
+  --paused: #8c8c8c;
+  --unavailable: #8c8c8c;
+
+  --background: #ffffff;
+  --text: #1c1c1e;
+  --muted: #636366;
+  --line: #e5e5ea;
+
+  --problem-text: #c4262b;
+  --connecting-text: #8f5c00;
+  --syncing-text: #0f62d6;
+  --idle-text: #1a7a2e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1e1e20;
+    --text: #f2f2f7;
+    --muted: #a1a1a8;
+    --line: #38383a;
+
+    --problem-text: #ff7b7f;
+    --connecting-text: #e8a628;
+    --syncing-text: #6aa9ff;
+    --idle-text: #4cc763;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* A mark is the dot that carries a state's color. */
+.mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--state);
+}
+
+[data-state="problem"] { --state: var(--problem); --state-text: var(--problem-text); }
+[data-state="connecting"] { --state: var(--connecting); --state-text: var(--connecting-text); }
+[data-state="syncing"] { --state: var(--syncing); --state-text: var(--syncing-text); }
+[data-state="idle"] { --state: var(--idle); --state-text: var(--idle-text); }
+[data-state="paused"] { --state: var(--paused); --state-text: var(--muted); }
+[data-state="unavailable"] { --state: var(--unavailable); --state-text: var(--muted); }
+
+/* A state without activity is a ring, so it differs by shape too. */
+[data-state="paused"] > .mark,
+[data-state="unavailable"] > .mark {
+  background: none;
+  border: 2px solid var(--state);
+}
+
+[data-state="syncing"] > .mark {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-state="syncing"] > .mark { animation: none; }
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+header > .mark {
+  width: 14px;
+  height: 14px;
+}
+
+h1 {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+h1::first-letter {
+  text-transform: uppercase;
+}
+
+#counts {
+  display: flex;
+  gap: 12px;
+  list-style: none;
+}
+
+#counts li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+#counts .mark {
+  width: 8px;
+  height: 8px;
+}
+
+main {
+  flex: 1;
+  overflow-y: auto;
+}
+
+#sessions {
+  list-style: none;
+}
+
+.session {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.session .name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session .state {
+  color: var(--state-text);
+  font-size: 12px;
+}
+
+.session .path,
+.session .detail {
+  grid-column: 2 / -1;
+  font-size: 12px;
+}
+
+/* A path that does not fit loses its start, not its end. */
+.session .path {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.session .detail {
+  color: var(--state-text);
+  overflow-wrap: anywhere;
+}
+
+.session .detail:empty,
+.session .path:empty {
+  display: none;
+}
+
+#message {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--muted);
+}

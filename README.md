@@ -10,7 +10,7 @@ Mutascope is an independent project. It is not affiliated with Mutagen or Docker
 
 Early development. See the [roadmap](spec/07-roadmap.md).
 
-Working today: `mutascope status` and `mutascope watch`. They need a running Mutagen 0.18.1 daemon.
+Working today: `mutascope status`, `mutascope watch`, and a tray icon with a session list. They need a running Mutagen 0.18.1 daemon.
 
 ## What it will do
 
@@ -48,6 +48,18 @@ The integration test runs its own Mutagen daemon, apart from yours. It needs `mu
 ```
 go test -tags integration ./internal/daemon
 ```
+
+The UI is its own Go module in `ui/`, so that its dependencies stay out of the CLI. It needs cgo and, on Linux, the GTK 4 and WebKitGTK 6.0 development packages (`libgtk-4-dev` and `libwebkitgtk-6.0-dev` on Debian and Ubuntu):
+
+```
+cd ui
+go test ./...
+go run .
+```
+
+`frontend/index.html?preview` shows the session list with sample data in any browser.
+
+Set `MUTASCOPE_DEBUG=1` to log every view the UI shows.
 
 ## Licence
 

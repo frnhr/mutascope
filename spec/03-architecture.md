@@ -24,6 +24,8 @@ One core library, two thin front ends.
 
 All logic lives in the core. The CLI and the UI format its results and pass on commands; neither holds behavior of its own.
 
+The core and the CLI are one Go module. The UI is a second module in `ui/` that imports the core, so that the UI toolkit's dependencies never reach the CLI.
+
 ## Language
 
 Go. Two reasons decide it:
