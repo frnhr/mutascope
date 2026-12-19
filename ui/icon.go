@@ -74,12 +74,14 @@ func trayIcon(state string) []byte {
 
 	var encoded bytes.Buffer
 	// Encoding an in-memory image to an in-memory buffer cannot fail.
-	png.Encode(&encoded, icon)
+	if err := png.Encode(&encoded, icon); err != nil {
+		panic(err)
+	}
 	return encoded.Bytes()
 }
 
 // withCoverage makes a color as opaque as the share of a pixel it covers.
 func withCoverage(base color.NRGBA, covered, total int) color.NRGBA {
-	base.A = uint8(255 * covered / total)
+	base.A = uint8(255 * covered / total) //nolint:gosec // covered is at most total.
 	return base
 }

@@ -49,6 +49,12 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build -tags production .
+      # Here, not in the lint job, because it needs the GTK packages.
+      - uses: golangci/golangci-lint-action@v9
+        if: runner.os == 'Linux'
+        with:
+          version: v2.16.0
+          working-directory: ui
 
   lint:
     runs-on: ubuntu-latest

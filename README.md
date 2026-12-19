@@ -54,6 +54,7 @@ The UI is its own Go module in `ui/`, so that its dependencies stay out of the C
 ```
 cd ui
 go test ./...
+golangci-lint run
 go run .
 ```
 

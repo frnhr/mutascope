@@ -125,7 +125,7 @@ func TestPresenterReplayBeforeFirstViewShowsNothing(t *testing.T) {
 }
 
 // After run has ended, show and replay return instead of blocking.
-func TestPresenterStopsAcceptingViews(t *testing.T) {
+func TestPresenterStopsAcceptingViews(*testing.T) {
 	presenter := newPresenter(&recordingScreen{})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
