@@ -31,8 +31,8 @@ Each session has one state.
 |---|---|
 | `paused` | Paused by the user |
 | `problem` | Halted, last error set, conflicts, or scan or transition problems |
-| `syncing` | Connecting, scanning, reconciling, staging, transitioning or saving |
 | `idle` | Watching for changes |
+| `syncing` | Any other status, such as connecting, scanning, reconciling or staging |
 
 The first matching row wins.
 
