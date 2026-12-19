@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -49,5 +50,21 @@ func TestUnknownCommandFails(t *testing.T) {
 	}
 	if !strings.HasPrefix(stderr, "Error: ") {
 		t.Errorf("stderr = %q, want an error line", stderr)
+	}
+}
+
+// Run must use the arguments it is given, never the process arguments.
+func TestNilArgumentsAreNotProcessArguments(t *testing.T) {
+	processArguments := os.Args
+	os.Args = []string{"mutascope", "no-such-command"}
+	t.Cleanup(func() { os.Args = processArguments })
+
+	var stdout, stderr bytes.Buffer
+	code := Run(nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Errorf("exit code = %d, want %d (stderr: %q)", code, ExitOK, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Usage:") {
+		t.Errorf("stdout = %q, want the help text", stdout.String())
 	}
 }

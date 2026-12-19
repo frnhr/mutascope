@@ -29,6 +29,10 @@ type options struct {
 // Run executes the command line and returns the process exit code.
 func Run(arguments []string, stdout, stderr io.Writer) int {
 	root := newRootCommand()
+	// Cobra reads os.Args when given nil arguments.
+	if arguments == nil {
+		arguments = []string{}
+	}
 	root.SetArgs(arguments)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
