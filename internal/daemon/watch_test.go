@@ -95,18 +95,22 @@ func TestWatchReturnsHandleError(t *testing.T) {
 // most once per interval, starting without a delay.
 func TestWatchSpacesHandleCalls(t *testing.T) {
 	const interval = 60 * time.Millisecond
+	endOfScript := errors.New("end of script")
 	lister := &scriptedLister{
 		snapshots: []Snapshot{{Index: 1}, {Index: 2}, {Index: 3}},
-		failAfter: errors.New("end of script"),
+		failAfter: endOfScript,
 	}
 
 	started := time.Now()
 	var handled []time.Time
-	Watch(context.Background(), lister, Query{}, interval, func(Snapshot) error {
+	err := Watch(context.Background(), lister, Query{}, interval, func(Snapshot) error {
 		handled = append(handled, time.Now())
 		return nil
 	})
 
+	if !errors.Is(err, endOfScript) {
+		t.Errorf("Watch error = %v, want the end of the script", err)
+	}
 	if len(handled) != 3 {
 		t.Fatalf("handle was called %d times, want 3", len(handled))
 	}

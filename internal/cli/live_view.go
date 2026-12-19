@@ -38,7 +38,8 @@ type liveView struct {
 // start prepares the screen and begins following its size. The returned
 // function restores the screen.
 func (v *liveView) start(ctx context.Context) (stop func()) {
-	io.WriteString(v.writer, hideCursor+clearScreen)
+	// A writer that fails here fails again in show, which reports it.
+	_, _ = io.WriteString(v.writer, hideCursor+clearScreen)
 
 	ctx, cancel := context.WithCancel(ctx)
 	followed := make(chan struct{})
@@ -60,7 +61,7 @@ func (v *liveView) start(ctx context.Context) (stop func()) {
 		cancel()
 		<-followed
 		// The cursor rests at the end of the last line of the table.
-		io.WriteString(v.writer, "\n"+showCursor)
+		_, _ = io.WriteString(v.writer, "\n"+showCursor)
 	}
 }
 
@@ -82,7 +83,7 @@ func (v *liveView) redraw() {
 	defer v.mutex.Unlock()
 	if v.table != "" {
 		// A failed write is tried again, and reported, by the next show.
-		v.draw()
+		_ = v.draw()
 	}
 }
 

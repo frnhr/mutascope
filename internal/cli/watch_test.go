@@ -195,7 +195,9 @@ func TestLiveViewDrawsInPlace(t *testing.T) {
 	}
 
 	terminal.Reset()
-	view.show(newStatusReport([]session.Session{idleSession}))
+	if err := view.show(newStatusReport([]session.Session{idleSession})); err != nil {
+		t.Fatal(err)
+	}
 	if terminal.Len() != 0 {
 		t.Errorf("an unchanged table was drawn again: %q", terminal.String())
 	}
@@ -209,7 +211,9 @@ func TestLiveViewRedrawsAfterResize(t *testing.T) {
 		t.Errorf("drew %q before the first table", terminal.String())
 	}
 
-	view.show(newStatusReport(nil))
+	if err := view.show(newStatusReport(nil)); err != nil {
+		t.Fatal(err)
+	}
 	if want := cursorHome + "No se" + clearToLineEnd + clearToScreenEnd; terminal.String() != want {
 		t.Errorf("narrow frame = %q, want %q", terminal.String(), want)
 	}
@@ -266,7 +270,9 @@ func TestLiveViewRestoresTheScreen(t *testing.T) {
 	if want := hideCursor + clearScreen; terminal.String() != want {
 		t.Errorf("start wrote %q, want %q", terminal.String(), want)
 	}
-	view.show(newStatusReport(nil))
+	if err := view.show(newStatusReport(nil)); err != nil {
+		t.Fatal(err)
+	}
 	stop()
 	if !strings.HasSuffix(terminal.String(), "\n"+showCursor) {
 		t.Errorf("screen ends with %q, want a newline and the cursor shown", terminal.String())

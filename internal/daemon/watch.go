@@ -21,7 +21,7 @@ func Watch(ctx context.Context, lister Lister, query Query, interval time.Durati
 	for {
 		snapshot, err := lister.List(ctx, query, previousIndex)
 		if ctx.Err() != nil {
-			return nil
+			return nil //nolint:nilerr // The end of ctx is how a watch ends, not a failure.
 		}
 		if err != nil {
 			return err
