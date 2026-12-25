@@ -87,6 +87,9 @@ func (s Session) State() State {
 	if s.Paused {
 		return StatePaused
 	}
+	// Mutagen reconnects after every failed synchronization and keeps the
+	// error meanwhile, so an error counts here while connecting too. When a
+	// large session fails every time, that can be the only moment it shows.
 	if s.halted() || s.LastError != "" || s.Conflicts > 0 || s.Problems() > 0 {
 		return StateProblem
 	}
@@ -97,6 +100,11 @@ func (s Session) State() State {
 		return StateIdle
 	}
 	return StateSyncing
+}
+
+// connecting reports whether Mutagen is connecting to an endpoint.
+func (s Session) connecting() bool {
+	return s.Status == StatusConnectingAlpha || s.Status == StatusConnectingBeta
 }
 
 func (s Session) halted() bool {

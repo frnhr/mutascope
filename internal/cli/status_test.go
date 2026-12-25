@@ -117,6 +117,26 @@ func TestStatusWithoutProblemsExitsOK(t *testing.T) {
 	}
 }
 
+// A session that reconnects after a failure is a finding, and its detail says
+// both that it is connecting and what failed.
+func TestStatusOfReconnectingSession(t *testing.T) {
+	reconnecting := session.Session{
+		Name:      "far",
+		Alpha:     session.Endpoint{URL: "/work/far"},
+		Beta:      session.Endpoint{URL: "host:/srv/far"},
+		Status:    session.StatusConnectingBeta,
+		LastError: "unable to connect to beta",
+	}
+	source := &stubSource{sessions: []session.Session{reconnecting}}
+	code, stdout, _ := executeWith(t, source.connect, "status")
+	if code != ExitFindings {
+		t.Errorf("exit code = %d, want %d", code, ExitFindings)
+	}
+	if !strings.Contains(stdout, "problem  far      /work/far  host:/srv/far  connecting-beta; last error: unable to connect to beta\n") {
+		t.Errorf("stdout = %q, want a problem row that says it is connecting, and the last error", stdout)
+	}
+}
+
 func TestStatusWithoutSessions(t *testing.T) {
 	source := &stubSource{}
 	code, stdout, _ := executeWith(t, source.connect, "status")

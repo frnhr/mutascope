@@ -30,11 +30,14 @@ func (s Session) Detail() string {
 
 func (s Session) problemDetail() string {
 	var parts []string
-	if s.halted() {
+	if s.halted() || s.connecting() {
 		parts = append(parts, string(s.Status))
 	}
 	if s.LastError != "" {
 		firstLine, _, _ := strings.Cut(s.LastError, "\n")
+		if s.connecting() {
+			firstLine = "last error: " + firstLine
+		}
 		parts = append(parts, firstLine)
 	}
 	if s.Conflicts > 0 {
