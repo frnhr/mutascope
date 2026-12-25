@@ -81,6 +81,12 @@ function messageOf(view) {
   return view.message || (view.syncs.length === 0 ? "No syncs" : "");
 }
 
+// drawnSyncs is the list of syncs as it is on the page, for the desktop test.
+function drawnSyncs() {
+  const text = (item, part) => item.querySelector(part)?.textContent;
+  return [...document.querySelectorAll("#syncs > li")].map((item) => `${text(item, ".name")}=${text(item, ".detail")}`).join(" ");
+}
+
 // emit sends an event to the Go side. It is replaced by connect.
 let emit = () => {};
 
@@ -108,6 +114,7 @@ async function connect(draw) {
       try {
         draw(event.data);
         showingView = true;
+        emit("drawn", `${location.pathname} ${drawnSyncs()}`);
       } catch (error) {
         // Shown here and logged by the Go side: a view that cannot be drawn
         // must not look like a current one.
@@ -116,7 +123,7 @@ async function connect(draw) {
         emit("failed", String(error));
       }
     });
-    await wails.Events.Emit("ready");
+    await wails.Events.Emit("ready", location.pathname);
   } catch (error) {
     // Asking for the view can fail after a view has arrived anyway. A view
     // on the screen is not replaced by that failure.

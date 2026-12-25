@@ -32,13 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            platform: linux_amd64
-          - os: macos-latest
-            platform: darwin_arm64
-          - os: windows-latest
-            platform: windows_amd64
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -46,22 +40,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Install Mutagen
-        shell: bash
-        run: |
-          version=$(go list -m -f '{{.Version}}' github.com/mutagen-io/mutagen)
-          archive="mutagen_${{ matrix.platform }}_$version.tar.gz"
-          mkdir "$RUNNER_TEMP/mutagen"
-          cd "$RUNNER_TEMP/mutagen"
-          for file in "$archive" SHA256SUMS; do
-            curl -fsSLO "https://github.com/mutagen-io/mutagen/releases/download/$version/$file"
-          done
-          # Not every runner has sha256sum.
-          checksum="sha256sum"
-          command -v sha256sum >/dev/null || checksum="shasum -a 256"
-          grep " $archive\$" SHA256SUMS | $checksum --check -
-          tar -xzf "$archive"
-          echo "$RUNNER_TEMP/mutagen" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/install-mutagen
       - run: go test -race -tags integration -run TestRealDaemon ./internal/daemon
 
   ui:
@@ -79,12 +58,31 @@ jobs:
         with:
           go-version-file: ui/go.mod
           cache-dependency-path: ui/go.sum
-      - name: Install GTK 4 and WebKitGTK 6.0
+      - name: Install GTK 4, WebKitGTK 6.0 and a virtual screen
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev xvfb imagemagick
       - run: go vet ./...
       - run: go test -race ./...
-      - run: go build -tags production .
+      # Runs the application and takes a screenshot of it.
+      - uses: ./.github/actions/install-mutagen
+      - name: Run the application
+        shell: bash
+        env:
+          MUTASCOPE_SCREENSHOTS: ${{ runner.temp }}/screenshots
+          # The virtual screen has no graphics card, and the runner forbids
+          # the sandbox of WebKitGTK.
+          GSK_RENDERER: cairo
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: 1
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            screen='xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" dbus-run-session --'
+          fi
+          eval "${screen:-}" go test -tags desktop -run TestDesktop -v .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: ${{ runner.temp }}/screenshots
       # Here, not in the lint job, because it needs the GTK packages.
       - uses: golangci/golangci-lint-action@v9
         if: runner.os == 'Linux'

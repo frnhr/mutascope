@@ -1,0 +1,26 @@
+name: Install Mutagen
+description: Puts the Mutagen release that go.mod requires on PATH
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        version=$(go list -m -f '{{.Version}}' github.com/mutagen-io/mutagen)
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64) platform=linux_amd64 ;;
+          macOS-ARM64) platform=darwin_arm64 ;;
+          Windows-X64) platform=windows_amd64 ;;
+          *) echo "No Mutagen release is set up for $RUNNER_OS on $RUNNER_ARCH"; exit 1 ;;
+        esac
+        archive="mutagen_${platform}_$version.tar.gz"
+        mkdir "$RUNNER_TEMP/mutagen"
+        cd "$RUNNER_TEMP/mutagen"
+        for file in "$archive" SHA256SUMS; do
+          curl -fsSLO "https://github.com/mutagen-io/mutagen/releases/download/$version/$file"
+        done
+        # Not every runner has sha256sum.
+        checksum="sha256sum"
+        command -v sha256sum >/dev/null || checksum="shasum -a 256"
+        grep " $archive\$" SHA256SUMS | $checksum --check -
+        tar -xzf "$archive"
+        echo "$RUNNER_TEMP/mutagen" >> "$GITHUB_PATH"

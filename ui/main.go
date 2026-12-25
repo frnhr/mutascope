@@ -40,6 +40,7 @@ const (
 const (
 	eventView   = "view"   // To the front end: a view to draw.
 	eventReady  = "ready"  // From a page: it is loaded and wants the view.
+	eventDrawn  = "drawn"  // From a page: it has drawn a view.
 	eventFailed = "failed" // From a page: it could not draw a view.
 	eventOpen   = "open"   // From the dropdown or a second start: show the window.
 )
@@ -117,6 +118,9 @@ func main() {
 		dockIcon.ShowAppIcon()
 		window.Show()
 		window.Focus()
+		if logger.Enabled(app.Context(), slog.LevelDebug) {
+			go reportVisible(window, logger)
+		}
 	}
 	// Closing the window hides it; the application lives on in the tray.
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
@@ -176,18 +180,21 @@ func main() {
 	presenter := newPresenter(&wailsScreen{app: app, tray: tray, logger: logger})
 	feed := newFeed(directory, home, presenter.show, logger)
 
-	// The front end asks for the view when it has loaded.
+	// A page asks for the view when it has loaded.
 	//
 	// A replay also shows the tray again. Wails does not say when the tray is
 	// ready, and a view shown before that is lost on it. A loaded page makes a
 	// ready tray likely; an opened dropdown makes it certain, because the
 	// dropdown opens from the tray.
-	app.Event.On(eventReady, func(*application.CustomEvent) {
-		logger.Debug("front end ready")
+	app.Event.On(eventReady, func(event *application.CustomEvent) {
+		logger.Debug("page ready", "page", event.Data)
 		presenter.replay()
 	})
 	dropdown.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) {
 		presenter.replay()
+	})
+	app.Event.On(eventDrawn, func(event *application.CustomEvent) {
+		logger.Debug("page drawn", "view", event.Data)
 	})
 	app.Event.On(eventFailed, func(event *application.CustomEvent) {
 		logger.Error("the front end could not draw a view", "error", event.Data)
@@ -211,6 +218,19 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// reportVisible logs whether a window appears on the screen. That takes the
+// system a moment after the window is told to show.
+func reportVisible(window application.Window, logger *slog.Logger) {
+	for range 50 {
+		if window.IsVisible() {
+			logger.Debug("window visible")
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	logger.Error("the window did not appear")
 }
 
 // newLogger returns the application's logger. It writes errors, and with
