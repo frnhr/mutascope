@@ -18,6 +18,8 @@ func TestDetail(t *testing.T) {
 		want    string
 	}{
 		{"idle", Session{Status: StatusWatching}, ""},
+		{"idle, synchronized only when flushed", Session{Status: StatusWatching, Manual: true}, "manual sync"},
+		{"syncing a flush", Session{Status: StatusScanning, Manual: true}, "scanning"},
 		{"paused, whatever else", Session{Paused: true, LastError: "failed", Conflicts: 1}, ""},
 		{"connecting", Session{Status: StatusConnectingBeta}, "connecting-beta"},
 		{"scanning", Session{Status: StatusScanning}, "scanning"},

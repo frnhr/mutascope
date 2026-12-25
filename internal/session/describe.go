@@ -23,6 +23,11 @@ func (s Session) Detail() string {
 		return string(s.Status)
 	case StateSyncing:
 		return s.syncingDetail()
+	case StateIdle:
+		if s.Manual {
+			return "manual sync"
+		}
+		return ""
 	default:
 		return ""
 	}

@@ -178,6 +178,33 @@ func TestConvert(t *testing.T) {
 	}
 }
 
+func TestConvertManual(t *testing.T) {
+	noWatch := &synchronization.Configuration{WatchMode: synchronization.WatchMode_WatchModeNoWatch}
+	portable := &synchronization.Configuration{WatchMode: synchronization.WatchMode_WatchModePortable}
+	cases := []struct {
+		name                 string
+		session, alpha, beta *synchronization.Configuration
+		want                 bool
+	}{
+		{"defaults", &synchronization.Configuration{}, &synchronization.Configuration{}, &synchronization.Configuration{}, false},
+		{"no-watch for the session", noWatch, &synchronization.Configuration{}, &synchronization.Configuration{}, true},
+		{"no-watch on both endpoints", &synchronization.Configuration{}, noWatch, noWatch, true},
+		{"no-watch on one endpoint", &synchronization.Configuration{}, noWatch, &synchronization.Configuration{}, false},
+		{"an endpoint overrides the session", noWatch, portable, &synchronization.Configuration{}, false},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			state := validState(t)
+			state.Session.Configuration = testCase.session
+			state.Session.ConfigurationAlpha = testCase.alpha
+			state.Session.ConfigurationBeta = testCase.beta
+			if got := convert(state).Manual; got != testCase.want {
+				t.Errorf("Manual = %v, want %v", got, testCase.want)
+			}
+		})
+	}
+}
+
 func TestConvertPaused(t *testing.T) {
 	state := validState(t)
 	state.Session.Paused = true
