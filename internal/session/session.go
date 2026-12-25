@@ -87,16 +87,29 @@ func (s Session) State() State {
 	if s.Paused {
 		return StatePaused
 	}
-	if s.halted() || s.LastError != "" || s.Conflicts > 0 || s.Problems() > 0 {
+	if s.halted() || s.Conflicts > 0 || s.Problems() > 0 {
 		return StateProblem
 	}
-	switch s.Status {
-	case StatusDisconnected, StatusConnectingAlpha, StatusConnectingBeta:
+	// Mutagen keeps the error of a failed connection while it reconnects. The
+	// session is connecting, and Detail shows the error.
+	if s.connecting() {
 		return StateConnecting
-	case StatusWatching:
+	}
+	if s.LastError != "" {
+		return StateProblem
+	}
+	if s.Status == StatusWatching {
 		return StateIdle
 	}
 	return StateSyncing
+}
+
+func (s Session) connecting() bool {
+	switch s.Status {
+	case StatusDisconnected, StatusConnectingAlpha, StatusConnectingBeta:
+		return true
+	}
+	return false
 }
 
 func (s Session) halted() bool {

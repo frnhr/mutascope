@@ -134,7 +134,7 @@ func TestStatusTableEscapesControlCharacters(t *testing.T) {
 		Name:      "web",
 		Alpha:     session.Endpoint{URL: "/work/a\tb\nproblem  fake  row"},
 		Beta:      session.Endpoint{URL: "host:/srv/\x1b[2Jweb"},
-		Status:    session.StatusDisconnected,
+		Status:    session.StatusWaitingForRescan,
 		LastError: "failed\r\x1b[31mred\u202e",
 	}
 	source := &stubSource{sessions: []session.Session{hostile}}

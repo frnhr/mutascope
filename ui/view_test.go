@@ -82,7 +82,7 @@ func TestNewViewEscapesUntrustedText(t *testing.T) {
 		Name:      "we\u202eb",
 		Alpha:     session.Endpoint{URL: "/work/a\nb"},
 		Beta:      session.Endpoint{URL: "host:/root/\u202ecod.exe"},
-		Status:    session.StatusDisconnected,
+		Status:    session.StatusWaitingForRescan,
 		LastError: "failed\x1b[2J",
 	}}})
 	want := sessionRow{

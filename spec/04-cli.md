@@ -30,8 +30,9 @@ Each session has one state.
 | State | When |
 |---|---|
 | `paused` | Paused by the user |
-| `problem` | Halted, last error set, conflicts, or scan or transition problems |
-| `connecting` | Disconnected or connecting, with no error reported |
+| `problem` | Halted, conflicts, or scan or transition problems |
+| `connecting` | Disconnected or connecting |
+| `problem` | Last error set |
 | `idle` | Watching for changes |
 | `syncing` | Any other status, such as scanning, reconciling or staging |
 
@@ -39,7 +40,7 @@ The first matching row wins.
 
 `status` and `watch` reduce all sessions to one summary: the first of `problem`, `connecting`, `syncing` that any session is in, else `idle`. Paused sessions do not affect the summary.
 
-Mutagen does not report why a first connection fails. A session whose endpoint is unreachable when the daemon starts therefore stays `connecting`, not `problem`. Session diagnosis will flag a session that stays there too long.
+A session that reconnects after a failure is `connecting`. Mutagen keeps the error of the failure while it reconnects, and the detail shows it: `connecting-beta; last error: ...`. A session whose endpoint is unreachable from the start is `connecting` too: Mutagen does not report why a first connection fails. Session diagnosis will flag a session that stays `connecting` too long.
 
 ## Exit codes
 

@@ -28,9 +28,14 @@ func TestDetail(t *testing.T) {
 		},
 		{"staging before progress is known", Session{Status: StatusStagingAlpha}, "staging-alpha"},
 		{
+			"reconnecting after a failure, first line of the error only",
+			Session{Status: StatusConnectingBeta, LastError: "unable to connect to beta\nssh: timed out"},
+			"connecting-beta; last error: unable to connect to beta",
+		},
+		{
 			"last error, first line only",
-			Session{Status: StatusDisconnected, LastError: "unable to connect to beta\nssh: timed out"},
-			"unable to connect to beta",
+			Session{Status: StatusWaitingForRescan, LastError: "alpha scan error\ntoo many files"},
+			"alpha scan error",
 		},
 		{"halted", Session{Status: StatusHaltedOnRootDeletion}, "halted-on-root-deletion"},
 		{
