@@ -1,0 +1,154 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+)
+
+// scriptedLister answers List calls from a script. After the script it fails
+// with failAfter, or calls onWait and waits for the context to end, as the
+// daemon does while nothing changes.
+type scriptedLister struct {
+	snapshots       []Snapshot
+	failAfter       error
+	onWait          func()
+	previousIndexes []uint64
+}
+
+func (l *scriptedLister) List(ctx context.Context, _ Query, previousIndex uint64) (Snapshot, error) {
+	l.previousIndexes = append(l.previousIndexes, previousIndex)
+	if len(l.snapshots) > 0 {
+		next := l.snapshots[0]
+		l.snapshots = l.snapshots[1:]
+		return next, nil
+	}
+	if l.failAfter != nil {
+		return Snapshot{}, l.failAfter
+	}
+	if l.onWait != nil {
+		l.onWait()
+	}
+	<-ctx.Done()
+	return Snapshot{}, ctx.Err()
+}
+
+func TestWatchHandlesEachSnapshotUntilContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	// The watch is cancelled while List waits for the next change.
+	lister := &scriptedLister{snapshots: []Snapshot{{Index: 5}, {Index: 6}, {Index: 9}}, onWait: cancel}
+
+	var handled []uint64
+	err := Watch(ctx, lister, Query{}, 0, func(snapshot Snapshot) error {
+		handled = append(handled, snapshot.Index)
+		return nil
+	})
+
+	if err != nil {
+		t.Errorf("Watch error = %v, want nil when the context ends", err)
+	}
+	if want := []uint64{5, 6, 9}; !slices.Equal(handled, want) {
+		t.Errorf("handled snapshots %v, want %v", handled, want)
+	}
+	// The first call asks for the current state; each later call waits for a
+	// change from the snapshot before it.
+	if want := []uint64{0, 5, 6, 9}; !slices.Equal(lister.previousIndexes, want) {
+		t.Errorf("previous indexes = %v, want %v", lister.previousIndexes, want)
+	}
+}
+
+func TestWatchReturnsListError(t *testing.T) {
+	listError := errors.New("unable to track state changes")
+	lister := &scriptedLister{snapshots: []Snapshot{{Index: 1}}, failAfter: listError}
+
+	handled := 0
+	err := Watch(context.Background(), lister, Query{}, 0, func(Snapshot) error {
+		handled++
+		return nil
+	})
+	if !errors.Is(err, listError) {
+		t.Errorf("Watch error = %v, want the List error", err)
+	}
+	if handled != 1 {
+		t.Errorf("handled %d snapshots, want 1", handled)
+	}
+}
+
+func TestWatchReturnsHandleError(t *testing.T) {
+	handleError := errors.New("unable to write")
+	lister := &scriptedLister{snapshots: []Snapshot{{Index: 1}, {Index: 2}}}
+
+	err := Watch(context.Background(), lister, Query{}, 0, func(Snapshot) error {
+		return handleError
+	})
+	if !errors.Is(err, handleError) {
+		t.Errorf("Watch error = %v, want the handle error", err)
+	}
+	if len(lister.previousIndexes) != 1 {
+		t.Errorf("List was called %d times, want 1", len(lister.previousIndexes))
+	}
+}
+
+// The daemon answers at once each time, and handle must still be called at
+// most once per interval, starting without a delay.
+func TestWatchSpacesHandleCalls(t *testing.T) {
+	const interval = 60 * time.Millisecond
+	endOfScript := errors.New("end of script")
+	lister := &scriptedLister{
+		snapshots: []Snapshot{{Index: 1}, {Index: 2}, {Index: 3}},
+		failAfter: endOfScript,
+	}
+
+	started := time.Now()
+	var handled []time.Time
+	err := Watch(context.Background(), lister, Query{}, interval, func(Snapshot) error {
+		handled = append(handled, time.Now())
+		return nil
+	})
+
+	if !errors.Is(err, endOfScript) {
+		t.Errorf("Watch error = %v, want the end of the script", err)
+	}
+	if len(handled) != 3 {
+		t.Fatalf("handle was called %d times, want 3", len(handled))
+	}
+	if delay := handled[0].Sub(started); delay >= interval {
+		t.Errorf("the first snapshot was handled after %v, want it at once", delay)
+	}
+	for call := 1; call < len(handled); call++ {
+		if gap := handled[call].Sub(handled[call-1]); gap < interval {
+			t.Errorf("handle calls %d and %d are %v apart, want at least %v", call-1, call, gap, interval)
+		}
+	}
+}
+
+func TestWatchStopsDuringInterval(t *testing.T) {
+	// The second snapshot is ready at once, so Watch is waiting out the
+	// interval, not in List, when the context ends.
+	lister := &scriptedLister{snapshots: []Snapshot{{Index: 1}, {Index: 2}}}
+	ctx, cancel := context.WithCancel(context.Background())
+
+	handled := 0
+	finished := make(chan error, 1)
+	go func() {
+		finished <- Watch(ctx, lister, Query{}, time.Hour, func(Snapshot) error {
+			handled++
+			time.AfterFunc(20*time.Millisecond, cancel)
+			return nil
+		})
+	}()
+
+	select {
+	case err := <-finished:
+		if err != nil {
+			t.Errorf("Watch error = %v, want nil", err)
+		}
+		if handled != 1 {
+			t.Errorf("handled %d snapshots, want 1", handled)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Watch kept waiting for the interval after the context ended")
+	}
+}

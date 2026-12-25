@@ -108,6 +108,7 @@ func newRootCommand(connect connector) *cobra.Command {
 
 	root.AddCommand(newVersionCommand(shared))
 	root.AddCommand(newStatusCommand(shared, connect))
+	root.AddCommand(newWatchCommand(shared, connect))
 
 	return root
 }

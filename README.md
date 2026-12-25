@@ -10,7 +10,7 @@ Mutascope is an independent project. It is not affiliated with Mutagen or Docker
 
 Early development. See the [roadmap](spec/07-roadmap.md).
 
-Working today: `mutascope status`. It needs a running Mutagen 0.18.1 daemon.
+Working today: `mutascope status` and `mutascope watch`. They need a running Mutagen 0.18.1 daemon.
 
 ## What it will do
 
