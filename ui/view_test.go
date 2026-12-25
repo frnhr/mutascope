@@ -15,15 +15,15 @@ import (
 // testViewer knows one server by name and uses /home/dev as home directory.
 func testViewer() viewer {
 	return viewer{
-		home: "/home/dev",
+		home: homePath(),
 		locate: func(endpoint session.Endpoint) server.Server {
 			switch endpoint.Host {
 			case "":
 				return server.ThisComputer
 			case "192.0.2.10":
-				return server.Server{Name: "web", Address: "dev@192.0.2.10"}
+				return server.Server{ID: "ssh web", Name: "web", Address: "dev@192.0.2.10"}
 			default:
-				return server.Server{Name: endpoint.Host, Address: endpoint.Host}
+				return server.Server{ID: "ssh " + endpoint.Host, Name: endpoint.Host, Address: endpoint.Host}
 			}
 		},
 	}
@@ -37,13 +37,21 @@ func local(path string) session.Endpoint {
 	return session.Endpoint{Protocol: session.ProtocolLocal, Path: path}
 }
 
+func here(path string) place {
+	return place{ServerID: "local", Server: "This computer", Path: path, Local: true}
+}
+
+func there(server, path string) place {
+	return place{ServerID: "ssh " + server, Server: server, Path: path}
+}
+
 func TestView(t *testing.T) {
 	shop := map[string]string{session.SyncLabel: "shop"}
 	got := testViewer().view(daemon.Update{Sessions: []session.Session{
 		{Identifier: "sync_docs", Name: "docs", Alpha: local("/work/docs"), Beta: remote("Alpha", "/srv/docs"), Status: session.StatusWatching},
-		{Identifier: "sync_code", Name: "shop-code", Labels: shop, Alpha: local("/home/dev/shop"), Beta: remote("192.0.2.10", "/srv/shop"), Status: session.StatusWatching},
-		{Identifier: "sync_media", Name: "shop-media", Labels: shop, Alpha: local("/home/dev/shop/media"), Beta: remote("192.0.2.10", "/srv/shop/media"), Mode: session.ModeOneWaySafe, Status: session.StatusWatching, Conflicts: 2},
-		{Identifier: "sync_old", Alpha: local("/home/dev"), Beta: local("/backup"), Paused: true},
+		{Identifier: "sync_code", Name: "shop-code", Labels: shop, Alpha: local(homePath("shop")), Beta: remote("192.0.2.10", "/srv/shop"), Status: session.StatusWatching},
+		{Identifier: "sync_media", Name: "shop-media", Labels: shop, Alpha: local(homePath("shop", "media")), Beta: remote("192.0.2.10", "/srv/shop/media"), Mode: session.ModeOneWaySafe, Status: session.StatusWatching, Conflicts: 2},
+		{Identifier: "sync_old", Alpha: local(homePath()), Beta: local("/backup"), Paused: true},
 	}})
 
 	want := view{
@@ -51,20 +59,20 @@ func TestView(t *testing.T) {
 		Mutagen: daemon.MutagenVersion,
 		Counts:  []stateCount{{"problem", 1}, {"idle", 1}, {"paused", 1}},
 		Servers: []serverRow{
-			{Name: "Alpha", Address: "Alpha", State: "idle", Count: 1},
-			{Name: "web", Address: "dev@192.0.2.10", State: "problem", Count: 1},
-			{Name: "This computer", State: "none", Count: 1},
+			{ID: "ssh Alpha", Name: "Alpha", Address: "Alpha", State: "idle", Count: 1},
+			{ID: "ssh web", Name: "web", Address: "dev@192.0.2.10", State: "problem", Count: 1},
+			{ID: "local", Name: "This computer", State: "none", Count: 1},
 		},
 		Syncs: []syncRow{
-			{ID: "shop", Name: "shop", State: "problem", Detail: "shop-media: 2 conflicts", Servers: []string{"web"}, Sessions: []sessionRow{
-				{Name: "shop-media", State: "problem", Detail: "2 conflicts", Alpha: place{"This computer", tilde("shop", "media"), true}, Beta: place{"web", "/srv/shop/media", false}, OneWay: true},
-				{Name: "shop-code", State: "idle", Alpha: place{"This computer", tilde("shop"), true}, Beta: place{"web", "/srv/shop", false}},
+			{ID: "label:shop", Name: "shop", State: "problem", Detail: "shop-media: 2 conflicts", Servers: []string{"ssh web"}, Sessions: []sessionRow{
+				{Name: "shop-media", State: "problem", Detail: "2 conflicts", Alpha: here(tilde("shop", "media")), Beta: there("web", "/srv/shop/media"), OneWay: true},
+				{Name: "shop-code", State: "idle", Alpha: here(tilde("shop")), Beta: there("web", "/srv/shop")},
 			}},
-			{ID: "sync_docs", Name: "docs", State: "idle", Servers: []string{"Alpha"}, Sessions: []sessionRow{
-				{Name: "docs", State: "idle", Alpha: place{"This computer", "/work/docs", true}, Beta: place{"Alpha", "/srv/docs", false}},
+			{ID: "session:sync_docs", Name: "docs", State: "idle", Servers: []string{"ssh Alpha"}, Sessions: []sessionRow{
+				{Name: "docs", State: "idle", Alpha: here("/work/docs"), Beta: there("Alpha", "/srv/docs")},
 			}},
-			{ID: "sync_old", Name: "sync_old", State: "paused", Servers: []string{"This computer"}, Sessions: []sessionRow{
-				{Name: "sync_old", State: "paused", Alpha: place{"This computer", "~", true}, Beta: place{"This computer", "/backup", true}},
+			{ID: "session:sync_old", Name: "sync_old", State: "paused", Servers: []string{"local"}, Sessions: []sessionRow{
+				{Name: "sync_old", State: "paused", Alpha: here("~"), Beta: here("/backup")},
 			}},
 		},
 		tooltip: "Mutascope: problem: 1 problem, 1 idle, 1 paused",
@@ -74,24 +82,36 @@ func TestView(t *testing.T) {
 	}
 }
 
-// A server with syncs of two users is one server.
-func TestViewKnowsServersByName(t *testing.T) {
+// A server with syncs of two users is one server, and two servers with one
+// name are two.
+func TestViewKeepsServersApart(t *testing.T) {
 	viewer := testViewer()
 	viewer.locate = func(endpoint session.Endpoint) server.Server {
-		if endpoint.Host == "" {
+		switch endpoint.Protocol {
+		case session.ProtocolLocal:
 			return server.ThisComputer
+		case session.ProtocolDocker:
+			return server.Server{ID: "docker web", Name: "web", Address: "docker"}
+		default:
+			return server.Server{ID: "ssh web", Name: "web", Address: endpoint.User + "@192.0.2.10"}
 		}
-		return server.Server{Name: "web", Address: endpoint.User + "@192.0.2.10"}
 	}
-	first, second := remote("web", "/a"), remote("web", "/b")
-	first.User, second.User = "dev", "root"
+	first, second, container := remote("web", "/a"), remote("web", "/b"), remote("web", "/c")
+	first.User, second.User, container.Protocol = "root", "dev", session.ProtocolDocker
 	got := viewer.view(daemon.Update{Sessions: []session.Session{
 		{Identifier: "sync_1", Alpha: local("/a"), Beta: first, Status: session.StatusWatching},
 		{Identifier: "sync_2", Alpha: local("/b"), Beta: second, Status: session.StatusScanning},
+		{Identifier: "sync_3", Alpha: local("/c"), Beta: container, Status: session.StatusWatching},
 	}})
-	want := []serverRow{{Name: "web", Address: "root@192.0.2.10", State: "syncing", Count: 2}}
+	want := []serverRow{
+		{ID: "ssh web", Name: "web (dev@192.0.2.10, root@192.0.2.10)", Address: "dev@192.0.2.10, root@192.0.2.10", State: "syncing", Count: 2},
+		{ID: "docker web", Name: "web (docker)", Address: "docker", State: "idle", Count: 1},
+	}
 	if !reflect.DeepEqual(got.Servers, want) {
 		t.Errorf("Servers = %+v, want %+v", got.Servers, want)
+	}
+	if name := got.Syncs[2].Sessions[0].Beta.Server; name != "web (docker)" {
+		t.Errorf("the server of a session is %q, want the name in the list", name)
 	}
 }
 
@@ -102,13 +122,18 @@ func TestViewWithoutSessions(t *testing.T) {
 	}
 }
 
-// tilde is a path in the home directory, as this system writes it.
+// homePath is a path in the home directory of testViewer.
+func homePath(parts ...string) string {
+	return filepath.Join(append([]string{string(filepath.Separator), "home", "dev"}, parts...)...)
+}
+
+// tilde is such a path as the view shows it.
 func tilde(parts ...string) string {
 	return filepath.Join(append([]string{"~"}, parts...)...)
 }
 
 func TestShorten(t *testing.T) {
-	home := filepath.Join(string(filepath.Separator), "home", "dev")
+	home := homePath()
 	for path, want := range map[string]string{
 		home:                         "~",
 		filepath.Join(home, "notes"): tilde("notes"),
@@ -164,12 +189,12 @@ func TestViewEscapesUntrustedText(t *testing.T) {
 		LastError:  "failed\x1b[2J",
 	}}})
 	name, detail := `we\u202eb`, `failed\x1b[2J`
-	want := syncRow{ID: "sync_1", Name: name, State: "problem", Detail: detail, Servers: []string{`ho\u202est`}, Sessions: []sessionRow{{
+	want := syncRow{ID: "session:sync_1", Name: name, State: "problem", Detail: detail, Servers: []string{`ssh ho\u202est`}, Sessions: []sessionRow{{
 		Name:   name,
 		State:  "problem",
 		Detail: detail,
-		Alpha:  place{"This computer", `/work/a\nb`, true},
-		Beta:   place{`ho\u202est`, `/root/\u202ecod.exe`, false},
+		Alpha:  here(`/work/a\nb`),
+		Beta:   there(`ho\u202est`, `/root/\u202ecod.exe`),
 	}}}
 	if !reflect.DeepEqual(got.Syncs[0], want) {
 		t.Errorf("sync = %+v, want %+v", got.Syncs[0], want)

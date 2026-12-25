@@ -5,6 +5,7 @@ package main
 
 import (
 	"embed"
+	"flag"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -18,7 +19,6 @@ import (
 
 	"github.com/frnhr/mutascope/internal/daemon"
 	"github.com/frnhr/mutascope/internal/server"
-	"github.com/frnhr/mutascope/internal/session"
 )
 
 //go:embed frontend
@@ -60,9 +60,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	hidden := flag.Bool("hidden", false, "start in the tray, without the window")
+	flag.Parse()
 	logger := newLogger()
 
 	dockIcon := dock.New()
+	// On macOS the application has a Dock icon only while the window is open.
+	policy := application.ActivationPolicyRegular
+	if *hidden {
+		policy = application.ActivationPolicyAccessory
+	}
 	app := application.New(application.Options{
 		Name:        "Mutascope",
 		Description: "A companion to Mutagen file synchronization",
@@ -70,6 +77,7 @@ func main() {
 		Assets: application.AssetOptions{
 			Handler: application.BundledAssetFileServer(frontend),
 		},
+		Mac:      application.MacOptions{ActivationPolicy: policy},
 		Services: []application.Service{application.NewService(dockIcon)},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: applicationID,
@@ -99,18 +107,25 @@ func main() {
 		Height:    600,
 		MinWidth:  640,
 		MinHeight: 400,
+		Hidden:    *hidden,
 	})
 	showWindow := func() {
 		dockIcon.ShowAppIcon()
 		window.Show()
 		window.Focus()
 	}
-	// Closing the window hides it; the application lives on in the tray. On
-	// macOS it has a Dock icon only while the window is open.
+	// Closing the window hides it; the application lives on in the tray.
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		event.Cancel()
 		window.Hide()
 		dockIcon.HideAppIcon()
+	})
+
+	// macOS asks for this when the application is opened while it runs. Wails
+	// would show all hidden windows, the dropdown too.
+	app.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(event *application.ApplicationEvent) {
+		event.Cancel()
+		showWindow()
 	})
 
 	dropdown := app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -154,14 +169,8 @@ func main() {
 		tray.SetLabel("Mutascope")
 	}
 
-	viewer := viewer{home: home, locate: func(endpoint session.Endpoint) server.Server {
-		found, err := directory.Locate(app.Context(), endpoint)
-		if err != nil {
-			logger.Error("cannot name a server", "error", err)
-		}
-		return found
-	}}
 	presenter := newPresenter(&wailsScreen{app: app, tray: tray, logger: logger})
+	feed := newFeed(directory, home, presenter.show, logger)
 
 	// The front end asks for the view when it has loaded.
 	//
@@ -183,12 +192,8 @@ func main() {
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go presenter.run(app.Context())
 		follower := daemon.Follower{Endpoint: endpoint, Interval: updateInterval}
-		go follower.Run(app.Context(), func(update daemon.Update) {
-			if err := directory.Refresh(app.Context()); err != nil {
-				logger.Error("cannot name all servers", "error", err)
-			}
-			presenter.show(viewer.view(update))
-		})
+		go follower.Run(app.Context(), feed.put)
+		go feed.run(app.Context())
 	})
 
 	if err := app.Run(); err != nil {

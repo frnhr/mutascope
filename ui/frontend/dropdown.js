@@ -15,16 +15,17 @@ function draw(view) {
     return item;
   });
 
+  const names = new Map(view.servers.map((server) => [server.id, server.name]));
   const syncItems = view.syncs.map((sync) => {
     const item = make("sync");
     const button = item.firstElementChild;
+    item.dataset.key = sync.id;
     button.dataset.state = sync.state;
-    button.dataset.key = sync.id;
     button.addEventListener("click", () => emit("open"));
     button.querySelector(".name").textContent = sync.name;
     button.querySelector(".state").textContent = sync.state;
     const [first] = sync.sessions;
-    const several = `${sync.sessions.length} sessions, ${sync.servers.join(", ")}`;
+    const several = `${sync.sessions.length} sessions, ${sync.servers.map((id) => names.get(id)).join(", ")}`;
     setPath(button.querySelector(".path"), sync.sessions.length === 1 ? placeText(first.beta) : several);
     button.querySelector(".detail").textContent = sync.detail;
     return item;
@@ -33,7 +34,7 @@ function draw(view) {
   document.querySelector("header").dataset.state = view.state;
   summaryState.textContent = view.state;
   counts.replaceChildren(...countItems);
-  replaceItems(syncs, syncItems);
+  updateList(syncs, syncItems);
   message.textContent = messageOf(view);
   message.hidden = message.textContent === "";
 }

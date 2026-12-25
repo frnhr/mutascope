@@ -3,8 +3,8 @@ const sample = (() => {
   const here = "This computer";
   const session = (name, state, detail, path, server, remote, oneWay = false) => ({
     name, state, detail, oneWay,
-    alpha: { server: here, path, local: true },
-    beta: { server, path: remote, local: server === here },
+    alpha: { serverId: here, server: here, path, local: true },
+    beta: { serverId: server, server, path: remote, local: server === here },
   });
   const sync = (id, state, detail, ...sessions) => ({
     id, name: id, state, detail, servers: [...new Set(sessions.map((item) => item.beta.server))], sessions,
@@ -21,9 +21,9 @@ const sample = (() => {
       { state: "paused", count: 1 },
     ],
     servers: [
-      { name: "build-box", address: "dev@build.example.com:2222", state: "problem", count: 2 },
-      { name: "web-1", address: "dev@192.0.2.10", state: "problem", count: 4 },
-      { name: here, address: "", state: "idle", count: 1 },
+      { id: "build-box", name: "build-box", address: "dev@build.example.com:2222", state: "problem", count: 2 },
+      { id: "web-1", name: "web-1", address: "dev@192.0.2.10", state: "problem", count: 4 },
+      { id: here, name: here, address: "", state: "idle", count: 1 },
     ],
     syncs: [
       sync("shop", "problem", "shop-media: 2 conflicts",

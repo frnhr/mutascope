@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -49,6 +48,7 @@ type stateCount struct {
 }
 
 type serverRow struct {
+	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Address string `json:"address"`
 	State   string `json:"state"`
@@ -60,7 +60,7 @@ type syncRow struct {
 	Name   string `json:"name"`
 	State  string `json:"state"`
 	Detail string `json:"detail"`
-	// Servers are the names of the sync's servers.
+	// Servers are the IDs of the sync's servers.
 	Servers  []string     `json:"servers"`
 	Sessions []sessionRow `json:"sessions"`
 }
@@ -76,8 +76,10 @@ type sessionRow struct {
 
 // place is one side of a session.
 type place struct {
-	Server string `json:"server"`
-	Path   string `json:"path"`
+	// ServerID and Server are the ID and the name of the server.
+	ServerID string `json:"serverId"`
+	Server   string `json:"server"`
+	Path     string `json:"path"`
 	// Local means the place is on this computer.
 	Local bool `json:"local"`
 }
@@ -121,6 +123,11 @@ func (v viewer) view(update daemon.Update) view {
 		}
 	}
 
+	result.Servers = v.serverRows(syncs)
+	names := map[string]string{}
+	for _, row := range result.Servers {
+		names[row.ID] = row.Name
+	}
 	for _, sync := range syncs {
 		row := syncRow{
 			ID:       sync.ID,
@@ -131,21 +138,20 @@ func (v viewer) view(update daemon.Update) view {
 			Sessions: []sessionRow{},
 		}
 		for _, found := range v.servers(sync) {
-			row.Servers = append(row.Servers, session.Printable(found.Name))
+			row.Servers = append(row.Servers, session.Printable(found.ID))
 		}
 		for _, item := range sync.Sessions {
 			row.Sessions = append(row.Sessions, sessionRow{
 				Name:   session.Printable(item.Label()),
 				State:  string(item.State()),
 				Detail: session.Printable(item.Detail()),
-				Alpha:  v.place(item.Alpha),
-				Beta:   v.place(item.Beta),
+				Alpha:  v.place(item.Alpha, names),
+				Beta:   v.place(item.Beta, names),
 				OneWay: item.Mode.OneWay(),
 			})
 		}
 		result.Syncs = append(result.Syncs, row)
 	}
-	result.Servers = v.serverRows(syncs)
 	return result
 }
 
@@ -156,7 +162,7 @@ func (v viewer) servers(sync session.Sync) []server.Server {
 	for _, item := range sync.Sessions {
 		for _, endpoint := range []session.Endpoint{item.Alpha, item.Beta} {
 			found := v.locate(endpoint)
-			known := slices.ContainsFunc(servers, func(other server.Server) bool { return other.Name == found.Name })
+			known := slices.ContainsFunc(servers, func(other server.Server) bool { return other.ID == found.ID })
 			if found != server.ThisComputer && !known {
 				servers = append(servers, found)
 			}
@@ -168,13 +174,22 @@ func (v viewer) servers(sync session.Sync) []server.Server {
 	return servers
 }
 
-func (v viewer) place(endpoint session.Endpoint) place {
+// place describes an endpoint. names are what the view calls the servers, by
+// ID.
+func (v viewer) place(endpoint session.Endpoint, names map[string]string) place {
 	found := v.locate(endpoint)
 	path, local := endpoint.Path, found == server.ThisComputer
 	if local {
 		path = shorten(path, v.home)
 	}
-	return place{Server: session.Printable(found.Name), Path: session.Printable(path), Local: local}
+	id := session.Printable(found.ID)
+	return place{
+		ServerID: id,
+		// This computer has no row if it only has the other side of syncs.
+		Server: cmp.Or(names[id], session.Printable(found.Name)),
+		Path:   session.Printable(path),
+		Local:  local,
+	}
 }
 
 // shorten writes a path in the home directory with ~.
@@ -193,38 +208,54 @@ func shorten(path, home string) string {
 
 // serverRows returns the servers of all syncs. They are ordered by name, with
 // this computer last, so that they keep their places when states change.
-//
-// A server is known by its name. It can have syncs of several users; the
-// address is the one of the first.
 func (v viewer) serverRows(syncs []session.Sync) []serverRow {
-	addresses := map[string]string{}
-	members := map[string][]session.Sync{}
+	type entry struct {
+		server    server.Server
+		addresses []string
+		syncs     []session.Sync
+	}
+	entries := map[string]*entry{}
+	sameName := map[string]int{}
 	for _, sync := range syncs {
 		for _, found := range v.servers(sync) {
-			if _, known := addresses[found.Name]; !known {
-				addresses[found.Name] = found.Address
+			known := entries[found.ID]
+			if known == nil {
+				known = &entry{server: found}
+				entries[found.ID] = known
+				sameName[found.Name]++
 			}
-			members[found.Name] = append(members[found.Name], sync)
+			known.syncs = append(known.syncs, sync)
+			// One for each user.
+			if found.Address != "" && !slices.Contains(known.addresses, found.Address) {
+				known.addresses = append(known.addresses, found.Address)
+			}
 		}
 	}
 
-	names := slices.SortedFunc(maps.Keys(members), func(first, second string) int {
+	rows := []serverRow{}
+	for _, known := range entries {
+		slices.Sort(known.addresses)
+		address := strings.Join(known.addresses, ", ")
+		name := known.server.Name
+		// For example a container and an SSH host.
+		if sameName[name] > 1 {
+			name = fmt.Sprintf("%s (%s)", name, address)
+		}
+		rows = append(rows, serverRow{
+			ID:      session.Printable(known.server.ID),
+			Name:    session.Printable(name),
+			Address: session.Printable(address),
+			State:   string(session.Summarize(known.syncs).State),
+			Count:   len(known.syncs),
+		})
+	}
+	slices.SortFunc(rows, func(first, second serverRow) int {
 		return cmp.Or(
-			compareBool(first == server.ThisComputer.Name, second == server.ThisComputer.Name),
-			cmp.Compare(strings.ToLower(first), strings.ToLower(second)),
-			cmp.Compare(first, second),
+			compareBool(first.ID == server.ThisComputer.ID, second.ID == server.ThisComputer.ID),
+			cmp.Compare(strings.ToLower(first.Name), strings.ToLower(second.Name)),
+			cmp.Compare(first.ID, second.ID),
 		)
 	})
-	rows := make([]serverRow, len(names))
-	for position, name := range names {
-		summary := session.Summarize(members[name])
-		rows[position] = serverRow{
-			Name:    session.Printable(name),
-			Address: session.Printable(addresses[name]),
-			State:   string(summary.State),
-			Count:   len(members[name]),
-		}
-	}
 	return rows
 }
 
