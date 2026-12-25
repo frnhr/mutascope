@@ -1,3 +1,5 @@
+<img src="ui/build/appicon.png" alt="" width="96" align="right">
+
 # Mutascope
 
 A companion to [Mutagen](https://mutagen.io) file synchronization: a desktop UI and a CLI for the things Mutagen's own CLI does not do.
@@ -59,6 +61,8 @@ go run .
 ```
 
 `frontend/index.html?preview` shows the session list with sample data in any browser.
+
+The icon's only source is `frontend/favicon.svg`. After changing it, run `build/render-icon.sh` (macOS with ImageMagick).
 
 Set `MUTASCOPE_DEBUG=1` to log every view the UI shows.
 

@@ -43,6 +43,18 @@ func TestTrayIcon(t *testing.T) {
 			if got := pixel(0, 0); got != transparent {
 				t.Errorf("corner = %v, want transparent", got)
 			}
+			// The ring has gaps to the upper right and the lower left, and
+			// none to the upper left.
+			const onDiagonal = 14 // 20 pixels from the center, at 45 degrees.
+			if got := pixel(iconSize/2+onDiagonal, iconSize/2-onDiagonal); got != transparent {
+				t.Errorf("upper right gap = %v, want transparent", got)
+			}
+			if got := pixel(iconSize/2-onDiagonal, iconSize/2+onDiagonal); got != transparent {
+				t.Errorf("lower left gap = %v, want transparent", got)
+			}
+			if got := pixel(iconSize/2-onDiagonal, iconSize/2-onDiagonal); got != ringColor {
+				t.Errorf("upper left of the ring = %v, want %v", got, ringColor)
+			}
 		})
 	}
 }

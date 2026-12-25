@@ -1,0 +1,19 @@
+<!--
+  The Mutascope icon: a ring in two halves, for synchronization, around the
+  dot that shows a state. The tray icon in icon.go draws the same mark.
+
+  This file is the only source. build/render-icon.sh renders build/appicon.png
+  from it.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2d34"/>
+      <stop offset="1" stop-color="#17181c"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)"/>
+  <rect x="103" y="103" width="818" height="818" rx="183" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="6"/>
+  <path d="M732.0 426.6A236 236 0 0 1 426.6 732.0M292.0 597.4A236 236 0 0 1 597.4 292.0" fill="none" stroke="#eceef2" stroke-width="72" stroke-linecap="round"/>
+  <circle cx="512" cy="512" r="100" fill="#2fb344"/>
+</svg>
