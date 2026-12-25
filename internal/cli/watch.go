@@ -44,8 +44,9 @@ func newWatchCommand(shared *options, connect connector) *cobra.Command {
 				show = jsonLinesView(output)
 			} else if terminal != nil {
 				view := &liveView{writer: output, size: screenSize(terminal)}
-				defer view.start(ctx)()
-				show = view.show
+				var stop func()
+				show, stop = view.startOnFirstShow(ctx)
+				defer stop()
 			} else {
 				show = appendingView(output)
 			}
