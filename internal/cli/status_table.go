@@ -12,38 +12,48 @@ import (
 
 // writeStatusTable prints one row per session and a summary line.
 func writeStatusTable(writer io.Writer, report session.Report) error {
-	_, err := io.WriteString(writer, statusTable(report, true))
+	_, err := io.WriteString(writer, statusTable(report, fullLayout))
 	return err
 }
 
-// narrowSessionWidth is the widest SESSION cell of a table without endpoints,
-// in terminal cells. The identifier of an unnamed session is 48 characters
-// long, which would push DETAIL off a narrow screen.
-const narrowSessionWidth = 20
+// tableLayout says what a status table leaves out to fit a narrow screen.
+type tableLayout int
 
-// statusTable formats the status table. Without endpoints, for a narrow
-// screen, it leaves out the ALPHA and BETA columns and cuts long session
-// names to narrowSessionWidth.
+const (
+	fullLayout tableLayout = iota
+	// withoutEndpoints leaves out the ALPHA and BETA columns.
+	withoutEndpoints
+	// shortNames also cuts session names to shortNameWidth, so two sessions
+	// can look the same. It is for a table that does not fit otherwise.
+	shortNames
+)
+
+// shortNameWidth is the widest SESSION cell with shortNames, in terminal
+// cells. The identifier of an unnamed session is 48 characters long, which
+// would push DETAIL off a narrow screen.
+const shortNameWidth = 20
+
+// statusTable formats the status table.
 //
 // Names, URLs and error messages come from outside Mutascope, so every cell
 // goes through printable.
-func statusTable(report session.Report, withEndpoints bool) string {
+func statusTable(report session.Report, layout tableLayout) string {
 	if len(report.Sessions) == 0 {
 		return "No sessions\n"
 	}
 
 	header := []string{"STATE", "SESSION", "ALPHA", "BETA", "DETAIL"}
-	if !withEndpoints {
+	if layout != fullLayout {
 		header = []string{"STATE", "SESSION", "DETAIL"}
 	}
 	rows := [][]string{header}
 	for _, item := range report.Sessions {
 		label := session.Printable(item.Label())
-		if !withEndpoints {
-			label = runewidth.Truncate(label, narrowSessionWidth, "…")
+		if layout == shortNames {
+			label = runewidth.Truncate(label, shortNameWidth, "…")
 		}
 		row := []string{string(item.State()), label}
-		if withEndpoints {
+		if layout == fullLayout {
 			row = append(row, session.Printable(item.Alpha.URL), session.Printable(item.Beta.URL))
 		}
 		rows = append(rows, append(row, session.Printable(item.Detail())))

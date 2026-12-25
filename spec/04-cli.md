@@ -67,7 +67,7 @@ Sessions are listed worst first. `mutascope status [session...]` and `--label-se
 
 `mutascope watch` shows the `status` table and redraws it when a session changes, until interrupted. It takes the same session selection.
 
-- In a terminal the table is redrawn in place and cut to the screen, also after a resize. A table too wide for the screen leaves out `ALPHA` and `BETA` first, so that `DETAIL` stays visible.
+- In a terminal the table is redrawn in place and cut to the screen, also after a resize. A table too wide for the screen leaves out `ALPHA` and `BETA` first, so that `DETAIL` stays visible. If it is still too wide, long session names are cut.
 - Piped, and for now on Windows, each changed table is printed below the previous one.
 - With `--json`, each change is one line of JSON in the form of `status --json`.
 

@@ -33,9 +33,11 @@ type liveView struct {
 	size func() (int, int)
 
 	mutex sync.Mutex
-	// table is the latest table, uncut, and narrowTable the same without
-	// endpoints. frame is what is on the screen.
-	table, narrowTable, frame string
+	// tables is the latest table in every layout, the widest first. It is empty
+	// before the first report.
+	tables []string
+	// frame is what is on the screen.
+	frame string
 }
 
 // startOnFirstShow returns functions to show reports and to restore the
@@ -91,8 +93,11 @@ func (v *liveView) start(ctx context.Context) (stop func()) {
 func (v *liveView) show(report session.Report) error {
 	v.mutex.Lock()
 	defer v.mutex.Unlock()
-	v.table = statusTable(report, true)
-	v.narrowTable = statusTable(report, false)
+	v.tables = []string{
+		statusTable(report, fullLayout),
+		statusTable(report, withoutEndpoints),
+		statusTable(report, shortNames),
+	}
 	return v.draw()
 }
 
@@ -100,7 +105,7 @@ func (v *liveView) show(report session.Report) error {
 func (v *liveView) redraw() {
 	v.mutex.Lock()
 	defer v.mutex.Unlock()
-	if v.table != "" {
+	if len(v.tables) > 0 {
 		// A failed write is tried again, and reported, by the next show.
 		_ = v.draw()
 	}
@@ -110,11 +115,15 @@ func (v *liveView) redraw() {
 // holds the mutex.
 func (v *liveView) draw() error {
 	width, height := v.size()
-	// The endpoints go first when the table is too wide: the detail says
-	// what is wrong, and the endpoints are the same from one draw to the next.
-	table := v.table
-	if width > 0 && widestLine(table) > width-1 {
-		table = v.narrowTable
+	// The first layout that fits, or else the last. The endpoints go first when
+	// the table is too wide: the detail says what is wrong, and the endpoints
+	// are the same from one draw to the next.
+	table := v.tables[0]
+	for _, narrower := range v.tables[1:] {
+		if width <= 0 || widestLine(table) <= width-1 {
+			break
+		}
+		table = narrower
 	}
 	lines := fitToScreen(table, width, height)
 	// No newline after the last line: on a full screen it would scroll.

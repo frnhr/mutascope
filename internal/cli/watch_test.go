@@ -233,8 +233,25 @@ func TestLiveViewLeavesOutEndpointsWhenNarrow(t *testing.T) {
 	}
 }
 
-// An unnamed session's long identifier is cut in a narrow table, so that it
-// does not push DETAIL off the screen.
+// Session names stay whole while the table fits without its endpoints, because
+// two names can differ only at the end.
+func TestLiveViewKeepsNamesThatFit(t *testing.T) {
+	first, second := idleSession, idleSession
+	first.Name, second.Name = "project-documentation-extras", "project-documentation-website"
+	terminal := &screen{width: 60, height: 24}
+	view := &liveView{writer: terminal, size: terminal.size}
+	if err := view.show(session.NewReport([]session.Session{first, second})); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{first.Name, second.Name} {
+		if !strings.Contains(terminal.String(), "idle   "+name+clearToLineEnd) {
+			t.Errorf("frame = %q, want a row with the whole name %q", terminal.String(), name)
+		}
+	}
+}
+
+// An unnamed session's long identifier is cut when the table does not fit
+// otherwise, so that it does not push DETAIL off the screen.
 func TestLiveViewCutsLongSessionNamesWhenNarrow(t *testing.T) {
 	unnamed := stagingSession
 	unnamed.Identifier = "sync_" + strings.Repeat("x", 43)
