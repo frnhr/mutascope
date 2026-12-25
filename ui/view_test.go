@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/frnhr/mutascope/internal/daemon"
@@ -14,18 +15,22 @@ import (
 
 // testViewer knows one server by name and uses /home/dev as home directory.
 func testViewer() viewer {
+	return viewerWith(func(endpoint session.Endpoint) server.Server {
+		switch endpoint.Host {
+		case "":
+			return server.ThisComputer
+		case "192.0.2.10":
+			return server.Server{ID: "ssh web", Name: "web", Address: "dev@192.0.2.10"}
+		default:
+			return server.Server{ID: "ssh " + endpoint.Host, Name: endpoint.Host, Address: endpoint.Host}
+		}
+	})
+}
+
+func viewerWith(find func(session.Endpoint) server.Server) viewer {
 	return viewer{
-		home: homePath(),
-		locate: func(endpoint session.Endpoint) server.Server {
-			switch endpoint.Host {
-			case "":
-				return server.ThisComputer
-			case "192.0.2.10":
-				return server.Server{ID: "ssh web", Name: "web", Address: "dev@192.0.2.10"}
-			default:
-				return server.Server{ID: "ssh " + endpoint.Host, Name: endpoint.Host, Address: endpoint.Host}
-			}
-		},
+		home:   homePath(),
+		locate: func([]session.Endpoint) func(session.Endpoint) server.Server { return find },
 	}
 }
 
@@ -65,14 +70,14 @@ func TestView(t *testing.T) {
 		},
 		Syncs: []syncRow{
 			{ID: "label:shop", Name: "shop", State: "problem", Detail: "shop-media: 2 conflicts", Servers: []string{"ssh web"}, Sessions: []sessionRow{
-				{Name: "shop-media", State: "problem", Detail: "2 conflicts", Alpha: here(tilde("shop", "media")), Beta: there("web", "/srv/shop/media"), OneWay: true},
-				{Name: "shop-code", State: "idle", Alpha: here(tilde("shop")), Beta: there("web", "/srv/shop")},
+				{ID: "sync_media", Name: "shop-media", State: "problem", Detail: "2 conflicts", Alpha: here(tilde("shop", "media")), Beta: there("web", "/srv/shop/media"), OneWay: true},
+				{ID: "sync_code", Name: "shop-code", State: "idle", Alpha: here(tilde("shop")), Beta: there("web", "/srv/shop")},
 			}},
 			{ID: "session:sync_docs", Name: "docs", State: "idle", Servers: []string{"ssh Alpha"}, Sessions: []sessionRow{
-				{Name: "docs", State: "idle", Alpha: here("/work/docs"), Beta: there("Alpha", "/srv/docs")},
+				{ID: "sync_docs", Name: "docs", State: "idle", Alpha: here("/work/docs"), Beta: there("Alpha", "/srv/docs")},
 			}},
 			{ID: "session:sync_old", Name: "sync_old", State: "paused", Servers: []string{"local"}, Sessions: []sessionRow{
-				{Name: "sync_old", State: "paused", Alpha: here("~"), Beta: here("/backup")},
+				{ID: "sync_old", Name: "sync_old", State: "paused", Alpha: here("~"), Beta: here("/backup")},
 			}},
 		},
 		tooltip: "Mutascope: problem: 1 problem, 1 idle, 1 paused",
@@ -85,8 +90,7 @@ func TestView(t *testing.T) {
 // A server with syncs of two users is one server, and two servers with one
 // name are two.
 func TestViewKeepsServersApart(t *testing.T) {
-	viewer := testViewer()
-	viewer.locate = func(endpoint session.Endpoint) server.Server {
+	viewer := viewerWith(func(endpoint session.Endpoint) server.Server {
 		switch endpoint.Protocol {
 		case session.ProtocolLocal:
 			return server.ThisComputer
@@ -95,22 +99,26 @@ func TestViewKeepsServersApart(t *testing.T) {
 		default:
 			return server.Server{ID: "ssh web", Name: "web", Address: endpoint.User + "@192.0.2.10"}
 		}
-	}
+	})
 	first, second, container := remote("web", "/a"), remote("web", "/b"), remote("web", "/c")
 	first.User, second.User, container.Protocol = "root", "dev", session.ProtocolDocker
 	got := viewer.view(daemon.Update{Sessions: []session.Session{
 		{Identifier: "sync_1", Alpha: local("/a"), Beta: first, Status: session.StatusWatching},
 		{Identifier: "sync_2", Alpha: local("/b"), Beta: second, Status: session.StatusScanning},
+		{Identifier: "sync_4", Alpha: first, Beta: second, Status: session.StatusWatching},
 		{Identifier: "sync_3", Alpha: local("/c"), Beta: container, Status: session.StatusWatching},
 	}})
 	want := []serverRow{
-		{ID: "ssh web", Name: "web (dev@192.0.2.10, root@192.0.2.10)", Address: "dev@192.0.2.10, root@192.0.2.10", State: "syncing", Count: 2},
+		{ID: "ssh web", Name: "web (dev@192.0.2.10, root@192.0.2.10)", Address: "dev@192.0.2.10, root@192.0.2.10", State: "syncing", Count: 3},
 		{ID: "docker web", Name: "web (docker)", Address: "docker", State: "idle", Count: 1},
 	}
 	if !reflect.DeepEqual(got.Servers, want) {
 		t.Errorf("Servers = %+v, want %+v", got.Servers, want)
 	}
-	if name := got.Syncs[2].Sessions[0].Beta.Server; name != "web (docker)" {
+	if between := got.Syncs[2]; between.ID != "session:sync_4" || !slices.Equal(between.Servers, []string{"ssh web"}) {
+		t.Errorf("a sync between two users of a server = %+v, want the server once", between)
+	}
+	if name := got.Syncs[3].Sessions[0].Beta.Server; name != "web (docker)" {
 		t.Errorf("the server of a session is %q, want the name in the list", name)
 	}
 }
@@ -190,6 +198,7 @@ func TestViewEscapesUntrustedText(t *testing.T) {
 	}}})
 	name, detail := `we\u202eb`, `failed\x1b[2J`
 	want := syncRow{ID: "session:sync_1", Name: name, State: "problem", Detail: detail, Servers: []string{`ssh ho\u202est`}, Sessions: []sessionRow{{
+		ID:     "sync_1",
 		Name:   name,
 		State:  "problem",
 		Detail: detail,

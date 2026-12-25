@@ -66,6 +66,7 @@ type syncRow struct {
 }
 
 type sessionRow struct {
+	ID     string `json:"id"`
 	Name   string `json:"name"`
 	State  string `json:"state"`
 	Detail string `json:"detail"`
@@ -86,8 +87,11 @@ type place struct {
 
 // viewer turns follower updates into views.
 type viewer struct {
-	// locate finds the server of an endpoint.
-	locate func(session.Endpoint) server.Server
+	// locate finds the servers of endpoints.
+	locate func([]session.Endpoint) func(session.Endpoint) server.Server
+	// server is what locate has answered for the update at hand. All parts of
+	// a view use it, so that they fit together.
+	server func(session.Endpoint) server.Server
 	// home is the home directory on this computer. Paths in it start with ~.
 	home string
 }
@@ -101,12 +105,19 @@ func (v viewer) view(update daemon.Update) view {
 		Syncs:   []syncRow{},
 	}
 	if update.Err != nil {
+		// There are no servers to find names for.
+		v.locate(nil)
 		result.State = stateUnavailable
 		result.Message = session.Printable(unavailableMessage(update.Err))
 		result.tooltip = "Mutascope: " + result.Message
 		return result
 	}
 
+	var endpoints []session.Endpoint
+	for _, item := range update.Sessions {
+		endpoints = append(endpoints, item.Alpha, item.Beta)
+	}
+	v.server = v.locate(endpoints)
 	syncs := session.GroupSyncs(update.Sessions)
 	summary := session.Summarize(syncs)
 	result.State = string(summary.State)
@@ -138,10 +149,13 @@ func (v viewer) view(update daemon.Update) view {
 			Sessions: []sessionRow{},
 		}
 		for _, found := range v.servers(sync) {
-			row.Servers = append(row.Servers, session.Printable(found.ID))
+			if id := session.Printable(found.ID); !slices.Contains(row.Servers, id) {
+				row.Servers = append(row.Servers, id)
+			}
 		}
 		for _, item := range sync.Sessions {
 			row.Sessions = append(row.Sessions, sessionRow{
+				ID:     item.Identifier,
 				Name:   session.Printable(item.Label()),
 				State:  string(item.State()),
 				Detail: session.Printable(item.Detail()),
@@ -155,15 +169,15 @@ func (v viewer) view(update daemon.Update) view {
 	return result
 }
 
-// servers are the servers that a sync's sessions synchronize with. A sync
-// between folders of this computer has server.ThisComputer.
+// servers are the servers that a sync's sessions synchronize with, once for
+// each address: a server can have several users. A sync between folders of this
+// computer has server.ThisComputer.
 func (v viewer) servers(sync session.Sync) []server.Server {
 	var servers []server.Server
 	for _, item := range sync.Sessions {
 		for _, endpoint := range []session.Endpoint{item.Alpha, item.Beta} {
-			found := v.locate(endpoint)
-			known := slices.ContainsFunc(servers, func(other server.Server) bool { return other.ID == found.ID })
-			if found != server.ThisComputer && !known {
+			found := v.server(endpoint)
+			if found != server.ThisComputer && !slices.Contains(servers, found) {
 				servers = append(servers, found)
 			}
 		}
@@ -177,7 +191,7 @@ func (v viewer) servers(sync session.Sync) []server.Server {
 // place describes an endpoint. names are what the view calls the servers, by
 // ID.
 func (v viewer) place(endpoint session.Endpoint, names map[string]string) place {
-	found := v.locate(endpoint)
+	found := v.server(endpoint)
 	path, local := endpoint.Path, found == server.ThisComputer
 	if local {
 		path = shorten(path, v.home)
@@ -224,7 +238,9 @@ func (v viewer) serverRows(syncs []session.Sync) []serverRow {
 				entries[found.ID] = known
 				sameName[found.Name]++
 			}
-			known.syncs = append(known.syncs, sync)
+			if len(known.syncs) == 0 || known.syncs[len(known.syncs)-1].ID != sync.ID {
+				known.syncs = append(known.syncs, sync)
+			}
 			// One for each user.
 			if found.Address != "" && !slices.Contains(known.addresses, found.Address) {
 				known.addresses = append(known.addresses, found.Address)

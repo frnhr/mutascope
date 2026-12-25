@@ -21,13 +21,16 @@ type slowDirectory struct {
 	named bool
 }
 
-func (d *slowDirectory) Locate(endpoint session.Endpoint) server.Server {
+func (d *slowDirectory) Locate([]session.Endpoint) func(session.Endpoint) server.Server {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
-	if d.named {
-		return server.Server{ID: "web", Name: "web"}
+	named := d.named
+	return func(endpoint session.Endpoint) server.Server {
+		if named {
+			return server.Server{ID: "web", Name: "web"}
+		}
+		return server.Server{ID: endpoint.Host, Name: endpoint.Host}
 	}
-	return server.Server{ID: endpoint.Host, Name: endpoint.Host}
 }
 
 func (d *slowDirectory) Update(ctx context.Context) (bool, error) {
@@ -80,5 +83,6 @@ func TestFeedDoesNotWaitForNames(t *testing.T) {
 
 	cancel()
 	<-feed.stopped
+	<-feed.named
 	update(session.StatusWatching) // Must not block.
 }

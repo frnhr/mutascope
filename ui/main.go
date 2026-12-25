@@ -29,8 +29,12 @@ var embedded embed.FS
 //go:embed build/appicon.png
 var appIcon []byte
 
-// updateInterval is the shortest time between two updates of the view.
-const updateInterval = 250 * time.Millisecond
+const (
+	// updateInterval is the shortest time between two updates of the view.
+	updateInterval = 250 * time.Millisecond
+	// shutdownPatience is how long quitting waits for background work to end.
+	shutdownPatience = 2 * time.Second
+)
 
 // The events between this program and frontend/app.js.
 const (
@@ -194,6 +198,14 @@ func main() {
 		follower := daemon.Follower{Endpoint: endpoint, Interval: updateInterval}
 		go follower.Run(app.Context(), feed.put)
 		go feed.run(app.Context())
+	})
+
+	// So that no ssh is left behind that is still looking for a name.
+	app.OnShutdown(func() {
+		select {
+		case <-feed.named:
+		case <-time.After(shutdownPatience):
+		}
 	})
 
 	if err := app.Run(); err != nil {

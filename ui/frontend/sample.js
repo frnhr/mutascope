@@ -2,7 +2,7 @@
 const sample = (() => {
   const here = "This computer";
   const session = (name, state, detail, path, server, remote, oneWay = false) => ({
-    name, state, detail, oneWay,
+    id: name, name, state, detail, oneWay,
     alpha: { serverId: here, server: here, path, local: true },
     beta: { serverId: server, server, path: remote, local: server === here },
   });

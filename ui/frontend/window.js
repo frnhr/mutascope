@@ -38,13 +38,14 @@ function entry(server, state, count, current) {
 }
 
 // link draws a session: its two places, and the direction between them. known
-// is the ID of the server that goes without saying.
+// is the ID of the server that goes without saying, unless it has both places.
 function link(session, known) {
   const item = make("link");
   item.dataset.state = session.state;
   const [alpha, beta] = item.querySelectorAll(".path");
-  setPath(alpha, placeText(session.alpha, known));
-  setPath(beta, placeText(session.beta, known));
+  const unsaid = session.alpha.serverId === session.beta.serverId ? null : known;
+  setPath(alpha, placeText(session.alpha, unsaid));
+  setPath(beta, placeText(session.beta, unsaid));
   item.querySelector("path").setAttribute("d", session.oneWay ? oneWayArrow : twoWayArrow);
   item.querySelector("svg").setAttribute("aria-label", session.oneWay ? "one way" : "both ways");
   return item;
@@ -60,9 +61,28 @@ function syncItem(sync, known) {
   return item;
 }
 
+// successor is the ID of the selected server in another view. A server gets
+// another ID when its SSH configuration has been read, or has changed. It is
+// then where one of its sessions now is.
+function successor(view) {
+  if (!latest || view.servers.some((server) => server.id === selected)) {
+    return selected;
+  }
+  const sessions = new Map(view.syncs.flatMap((sync) => sync.sessions).map((session) => [session.id, session]));
+  for (const before of latest.syncs.flatMap((sync) => sync.sessions)) {
+    const after = sessions.get(before.id);
+    const side = ["alpha", "beta"].find((name) => before[name].serverId === selected);
+    if (after && side) {
+      return after[side].serverId;
+    }
+  }
+  return null;
+}
+
 function draw(view) {
   // A server without syncs is not listed any more.
-  const server = view.servers.find((item) => item.id === selected) ?? null;
+  const wanted = successor(view);
+  const server = view.servers.find((item) => item.id === wanted) ?? null;
   const known = server ? server.id : null;
   const all = entry(null, view.state, view.syncs.length, !server);
   const entries = view.servers.map((item) => entry(item, item.state, item.count, item === server));
