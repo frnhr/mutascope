@@ -182,7 +182,7 @@ func TestLiveViewDrawsInPlace(t *testing.T) {
 	terminal := &screen{width: 80, height: 24}
 	view := &liveView{writer: terminal, size: terminal.size}
 
-	if err := view.show(newStatusReport([]session.Session{idleSession})); err != nil {
+	if err := view.show(session.NewReport([]session.Session{idleSession})); err != nil {
 		t.Fatal(err)
 	}
 	want := cursorHome +
@@ -195,7 +195,7 @@ func TestLiveViewDrawsInPlace(t *testing.T) {
 	}
 
 	terminal.Reset()
-	if err := view.show(newStatusReport([]session.Session{idleSession})); err != nil {
+	if err := view.show(session.NewReport([]session.Session{idleSession})); err != nil {
 		t.Fatal(err)
 	}
 	if terminal.Len() != 0 {
@@ -211,7 +211,7 @@ func TestLiveViewRedrawsAfterResize(t *testing.T) {
 		t.Errorf("drew %q before the first table", terminal.String())
 	}
 
-	if err := view.show(newStatusReport(nil)); err != nil {
+	if err := view.show(session.NewReport(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if want := cursorHome + "No se" + clearToLineEnd + clearToScreenEnd; terminal.String() != want {
@@ -237,11 +237,11 @@ func TestLiveViewRetriesFailedFrame(t *testing.T) {
 	target := &flakyWriter{err: writeError}
 	view := &liveView{writer: target, size: func() (int, int) { return 80, 24 }}
 
-	if err := view.show(newStatusReport(nil)); !errors.Is(err, writeError) {
+	if err := view.show(session.NewReport(nil)); !errors.Is(err, writeError) {
 		t.Fatalf("show error = %v, want the write error", err)
 	}
 	target.err = nil
-	if err := view.show(newStatusReport(nil)); err != nil {
+	if err := view.show(session.NewReport(nil)); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(target.written.String(), "No sessions") {
@@ -270,7 +270,7 @@ func TestLiveViewRestoresTheScreen(t *testing.T) {
 	if want := hideCursor + clearScreen; terminal.String() != want {
 		t.Errorf("start wrote %q, want %q", terminal.String(), want)
 	}
-	if err := view.show(newStatusReport(nil)); err != nil {
+	if err := view.show(session.NewReport(nil)); err != nil {
 		t.Fatal(err)
 	}
 	stop()
@@ -322,7 +322,7 @@ func TestFitToScreenCountsCells(t *testing.T) {
 func TestViewReportsWriteError(t *testing.T) {
 	writeError := errors.New("closed pipe")
 	view := appendingView(failingWriter{writeError})
-	if err := view(newStatusReport(nil)); !errors.Is(err, writeError) {
+	if err := view(session.NewReport(nil)); !errors.Is(err, writeError) {
 		t.Errorf("view error = %v, want the write error", err)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/frnhr/mutascope/internal/daemon"
+	"github.com/frnhr/mutascope/internal/session"
 )
 
 // Exit codes, as defined in spec/04-cli.md.
@@ -83,7 +84,7 @@ func run(ctx context.Context, connect connector, arguments []string, stdout, std
 		return ExitFindings
 	default:
 		// The message can quote text from outside, such as a session name.
-		fmt.Fprintf(stderr, "Error: %s\n", printable(err.Error()))
+		fmt.Fprintf(stderr, "Error: %s\n", session.Printable(err.Error()))
 		return ExitFailure
 	}
 }

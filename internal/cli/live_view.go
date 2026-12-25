@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/mattn/go-runewidth"
+
+	"github.com/frnhr/mutascope/internal/session"
 )
 
 // Terminal control sequences used by the live view.
@@ -66,7 +68,7 @@ func (v *liveView) start(ctx context.Context) (stop func()) {
 }
 
 // show replaces the table on the screen.
-func (v *liveView) show(report statusReport) error {
+func (v *liveView) show(report session.Report) error {
 	table, err := renderTable(report)
 	if err != nil {
 		return err

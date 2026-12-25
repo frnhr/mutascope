@@ -7,20 +7,6 @@ import (
 	"github.com/frnhr/mutascope/internal/session"
 )
 
-// statusReport is what status prints: the sessions, worst first, and their
-// summary. It is also the JSON form of the output.
-type statusReport struct {
-	Summary  session.Summary   `json:"summary"`
-	Sessions []session.Session `json:"sessions"`
-}
-
-func newStatusReport(sessions []session.Session) statusReport {
-	return statusReport{
-		Summary:  session.Summarize(sessions),
-		Sessions: session.SortByState(sessions),
-	}
-}
-
 func newStatusCommand(shared *options, connect connector) *cobra.Command {
 	var labelSelector string
 
@@ -40,7 +26,7 @@ func newStatusCommand(shared *options, connect connector) *cobra.Command {
 				return err
 			}
 
-			report := newStatusReport(snapshot.Sessions)
+			report := session.NewReport(snapshot.Sessions)
 			if shared.json {
 				err = writeJSON(command.OutOrStdout(), report)
 			} else {

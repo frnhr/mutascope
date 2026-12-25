@@ -162,8 +162,12 @@ func singleUseDialer(transport net.Conn) func(context.Context, string) (net.Conn
 func checkVersion(ctx context.Context, connection *grpc.ClientConn) error {
 	response, err := daemonsvc.NewDaemonClient(connection).Version(ctx, &daemonsvc.VersionRequest{})
 	if err != nil {
-		if status.Code(err) == codes.DeadlineExceeded {
+		switch status.Code(err) {
+		case codes.DeadlineExceeded:
 			return fmt.Errorf("the Mutagen daemon did not answer within %v", connectTimeout)
+		case codes.Unavailable:
+			// The daemon went away between the dial and its answer.
+			return ErrConnectionLost
 		}
 		return fmt.Errorf("unable to query the daemon version: %w", grpcutil.PeelAwayRPCErrorLayer(err))
 	}

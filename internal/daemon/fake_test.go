@@ -5,9 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/mutagen-io/mutagen/pkg/ipc"
@@ -22,11 +24,20 @@ type fakeDaemon struct {
 	synchronizationsvc.UnimplementedSynchronizationServer
 
 	version *daemonsvc.VersionResponse
+	// versionRequests counts Version calls, one per connection attempt.
+	versionRequests atomic.Int64
+	// failingVersions is how many of the next Version calls fail the way a
+	// vanishing daemon does.
+	failingVersions atomic.Int64
 
 	lock         sync.Mutex
 	listResponse *synchronizationsvc.ListResponse
 	listError    error
 	listRequests []*synchronizationsvc.ListRequest
+
+	// With waitAfterFirstList set, the first List call is answered and later
+	// ones wait for their cancellation, as with a daemon without changes.
+	waitAfterFirstList bool
 
 	// With listArrived set, List reports each arriving call on it and then
 	// waits for the call to be cancelled, as the daemon does while nothing
@@ -43,6 +54,10 @@ type fakeVersionService struct {
 }
 
 func (s *fakeVersionService) Version(context.Context, *daemonsvc.VersionRequest) (*daemonsvc.VersionResponse, error) {
+	s.fake.versionRequests.Add(1)
+	if s.fake.failingVersions.Add(-1) >= 0 {
+		return nil, status.Error(codes.Unavailable, "transport is closing")
+	}
 	return s.fake.version, nil
 }
 
@@ -55,9 +70,16 @@ func (f *fakeDaemon) List(ctx context.Context, request *synchronizationsvc.ListR
 	}
 
 	f.lock.Lock()
-	defer f.lock.Unlock()
 	f.listRequests = append(f.listRequests, request)
-	return f.listResponse, f.listError
+	wait := f.waitAfterFirstList && len(f.listRequests) > 1
+	response, err := f.listResponse, f.listError
+	f.lock.Unlock()
+
+	if wait {
+		<-ctx.Done()
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
+	return response, err
 }
 
 // temporaryEndpoint returns an endpoint path in a new directory. The path is
@@ -83,8 +105,9 @@ func startFakeDaemon(t *testing.T) (*fakeDaemon, string) {
 }
 
 // startFakeDaemonAt serves a fake daemon at endpoint. The returned function
-// stops it, as does the end of the test.
-func startFakeDaemonAt(t *testing.T, endpoint string) (*fakeDaemon, func()) {
+// stops it, as does the end of the test. configure functions prepare the fake
+// before it serves, for tests in which a client is already trying to connect.
+func startFakeDaemonAt(t *testing.T, endpoint string, configure ...func(*fakeDaemon)) (*fakeDaemon, func()) {
 	t.Helper()
 	listener, err := ipc.NewListener(endpoint)
 	if err != nil {
@@ -99,6 +122,9 @@ func startFakeDaemonAt(t *testing.T, endpoint string) (*fakeDaemon, func()) {
 			Tag:   mutagen.VersionTag,
 		},
 		listResponse: &synchronizationsvc.ListResponse{},
+	}
+	for _, prepare := range configure {
+		prepare(fake)
 	}
 	server := grpc.NewServer()
 	daemonsvc.RegisterDaemonServer(server, &fakeVersionService{fake: fake})
