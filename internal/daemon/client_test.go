@@ -336,6 +336,52 @@ func TestWaitingListStopsWhenContextEnds(t *testing.T) {
 	}
 }
 
+// A daemon that accepted the connection but does not answer must not hang a
+// List call that asks for the current state. One that waits for a change has
+// no such limit.
+func TestImmediateListTimesOut(t *testing.T) {
+	fake, endpoint := startFakeDaemon(t)
+	fake.listArrived = make(chan struct{}, 2)
+	fake.listCancelled = make(chan struct{}, 2)
+	client := connect(t, endpoint)
+
+	defaultTimeout := requestTimeout
+	requestTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { requestTimeout = defaultTimeout })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	waiting := make(chan error, 1)
+	go func() {
+		_, err := client.List(ctx, Query{}, 1)
+		waiting <- err
+	}()
+	select {
+	case <-fake.listArrived:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the waiting List call did not reach the daemon")
+	}
+
+	// Bounded, so that a List call without a timeout fails the test instead of
+	// hanging it.
+	bounded, cancelBounded := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelBounded()
+	_, err := client.List(bounded, Query{}, 0)
+	if err == nil || !strings.Contains(err.Error(), "did not answer") {
+		t.Errorf("List error = %v, want a timeout error", err)
+	}
+	if errors.Is(err, ErrConnectionLost) {
+		t.Error("a daemon that does not answer was reported as gone")
+	}
+	// The waiting call started before the immediate one, so it has been
+	// running for longer than the timeout.
+	select {
+	case err := <-waiting:
+		t.Errorf("the waiting List call ended: %v", err)
+	case <-time.After(requestTimeout):
+	}
+}
+
 // A List call that waits for a change must fail, not hang, when the daemon
 // goes away.
 func TestWaitingListFailsWhenDaemonStops(t *testing.T) {

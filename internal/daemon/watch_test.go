@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	synchronizationsvc "github.com/mutagen-io/mutagen/pkg/service/synchronization"
 )
 
 // scriptedLister answers List calls from a script. After the script it fails
@@ -150,6 +152,102 @@ func TestWatchHandlesTheLatestSnapshot(t *testing.T) {
 	}
 	if age := handled[1].Sub(lister.calls[1]); age >= interval/2 {
 		t.Errorf("the second snapshot was handled %v after List returned it, want at once", age)
+	}
+}
+
+// quietLister answers the first List call with a snapshot. Later calls that
+// wait for a change wait for their context to end, and calls for the current
+// state get the next of checks.
+type quietLister struct {
+	checks          []Snapshot
+	checkError      error
+	previousIndexes []uint64
+}
+
+func (l *quietLister) List(ctx context.Context, _ Query, previousIndex uint64) (Snapshot, error) {
+	l.previousIndexes = append(l.previousIndexes, previousIndex)
+	switch {
+	case len(l.previousIndexes) == 1:
+		return Snapshot{Index: 1}, nil
+	case previousIndex != 0:
+		<-ctx.Done()
+		return Snapshot{}, ctx.Err()
+	case len(l.checks) > 0:
+		next := l.checks[0]
+		l.checks = l.checks[1:]
+		return next, nil
+	default:
+		return Snapshot{}, l.checkError
+	}
+}
+
+func shortQuietLimit(t *testing.T) {
+	defaultLimit := quietLimit
+	quietLimit = 20 * time.Millisecond
+	t.Cleanup(func() { quietLimit = defaultLimit })
+}
+
+// Without changes, Watch checks that the daemon still answers, and fails
+// when it does not.
+func TestWatchChecksQuietDaemon(t *testing.T) {
+	shortQuietLimit(t)
+	checkError := errors.New("the daemon did not answer")
+	lister := &quietLister{checks: []Snapshot{{Index: 1}, {Index: 4}}, checkError: checkError}
+
+	// Bounded, so that a Watch without the check fails the test instead of
+	// hanging it.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var handled []uint64
+	err := Watch(ctx, lister, Query{}, 0, func(snapshot Snapshot) error {
+		handled = append(handled, snapshot.Index)
+		return nil
+	})
+
+	if !errors.Is(err, checkError) {
+		t.Errorf("Watch error = %v, want the error of the check", err)
+	}
+	// The first check finds no change, the second one a change.
+	if want := []uint64{1, 4}; !slices.Equal(handled, want) {
+		t.Errorf("handled snapshots %v, want %v", handled, want)
+	}
+	if want := []uint64{0, 1, 0, 1, 0, 4, 0}; !slices.Equal(lister.previousIndexes, want) {
+		t.Errorf("previous indexes = %v, want %v", lister.previousIndexes, want)
+	}
+}
+
+// The quiet limit and the request timeout are timers of the client, not
+// deadlines sent to the daemon. The daemon's copy of a deadline can end the
+// call first, with an error that does not say that the time was up.
+func TestWatchOfQuietDaemonSendsNoDeadline(t *testing.T) {
+	shortQuietLimit(t)
+	fake, endpoint := startFakeDaemon(t)
+	fake.listResponse = &synchronizationsvc.ListResponse{StateIndex: 7}
+	fake.waitAfterFirstList = true
+	client := connect(t, endpoint)
+
+	// Cancelled, not given a deadline, so that any deadline comes from Watch.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer time.AfterFunc(300*time.Millisecond, cancel).Stop()
+	handled := 0
+	err := Watch(ctx, client, Query{}, 0, func(Snapshot) error {
+		handled++
+		return nil
+	})
+
+	if err != nil {
+		t.Errorf("Watch error = %v, want nil after a quiet watch", err)
+	}
+	if handled != 1 {
+		t.Errorf("handled %d snapshots, want 1: the checks find no change", handled)
+	}
+	fake.lock.Lock()
+	defer fake.lock.Unlock()
+	if len(fake.listRequests) < 4 {
+		t.Errorf("the daemon got %d List calls, want the first and at least one check after a wait", len(fake.listRequests))
+	}
+	if fake.listDeadlines != 0 {
+		t.Errorf("%d List calls carried a deadline, want none", fake.listDeadlines)
 	}
 }
 
