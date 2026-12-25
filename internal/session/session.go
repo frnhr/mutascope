@@ -37,7 +37,8 @@ const (
 	StateConnecting State = "connecting"
 	StateIdle       State = "idle"
 	StateSyncing    State = "syncing"
-	// StateNone is the summary of no sessions. No session is in it.
+	// StateNone is the summary of no sessions, or of paused ones only. No
+	// session is in it.
 	StateNone State = "none"
 )
 

@@ -61,6 +61,7 @@ func TestSummaryString(t *testing.T) {
 		{Summary{State: StateNone}, "none"},
 		{Summary{State: StateIdle, Idle: 11}, "idle: 11 idle"},
 		{Summary{State: StateIdle, Idle: 1, Paused: 2}, "idle: 1 idle, 2 paused"},
+		{Summary{State: StateNone, Paused: 2}, "none: 2 paused"},
 		{
 			Summary{State: StateProblem, Problem: 1, Connecting: 1, Syncing: 2, Idle: 8},
 			"problem: 1 problem, 1 connecting, 2 syncing, 8 idle",
