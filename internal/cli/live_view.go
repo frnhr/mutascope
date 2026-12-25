@@ -33,8 +33,28 @@ type liveView struct {
 	size func() (int, int)
 
 	mutex sync.Mutex
-	// table is the latest table, uncut. frame is what is on the screen.
-	table, frame string
+	// table is the latest table, uncut, and narrowTable the same without
+	// endpoints. frame is what is on the screen.
+	table, narrowTable, frame string
+}
+
+// startOnFirstShow returns functions to show reports and to restore the
+// screen. The screen is prepared at the first report, so that a failure
+// before it, such as an unknown session, leaves the screen alone.
+func (v *liveView) startOnFirstShow(ctx context.Context) (show func(session.Report) error, stop func()) {
+	var stopStarted func()
+	show = func(report session.Report) error {
+		if stopStarted == nil {
+			stopStarted = v.start(ctx)
+		}
+		return v.show(report)
+	}
+	stop = func() {
+		if stopStarted != nil {
+			stopStarted()
+		}
+	}
+	return show, stop
 }
 
 // start prepares the screen and begins following its size. The returned
@@ -69,13 +89,10 @@ func (v *liveView) start(ctx context.Context) (stop func()) {
 
 // show replaces the table on the screen.
 func (v *liveView) show(report session.Report) error {
-	table, err := renderTable(report)
-	if err != nil {
-		return err
-	}
 	v.mutex.Lock()
 	defer v.mutex.Unlock()
-	v.table = table
+	v.table = statusTable(report, true)
+	v.narrowTable = statusTable(report, false)
 	return v.draw()
 }
 
@@ -93,7 +110,13 @@ func (v *liveView) redraw() {
 // holds the mutex.
 func (v *liveView) draw() error {
 	width, height := v.size()
-	lines := fitToScreen(v.table, width, height)
+	// The endpoints go first when the table is too wide: the detail says
+	// what is wrong, and the endpoints are the same from one draw to the next.
+	table := v.table
+	if width > 0 && widestLine(table) > width-1 {
+		table = v.narrowTable
+	}
+	lines := fitToScreen(table, width, height)
 	// No newline after the last line: on a full screen it would scroll.
 	frame := cursorHome + strings.Join(lines, clearToLineEnd+"\n") + clearToLineEnd + clearToScreenEnd
 	if frame == v.frame {
@@ -105,6 +128,15 @@ func (v *liveView) draw() error {
 	// Remembered only once written, so a failed frame is tried again.
 	v.frame = frame
 	return nil
+}
+
+// widestLine is the width of the widest line of text, in terminal cells.
+func widestLine(text string) int {
+	widest := 0
+	for line := range strings.Lines(text) {
+		widest = max(widest, runewidth.StringWidth(strings.TrimSuffix(line, "\n")))
+	}
+	return widest
 }
 
 // fitToScreen cuts a table to the lines that fit a screen, because a line

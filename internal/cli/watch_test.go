@@ -203,6 +203,57 @@ func TestLiveViewDrawsInPlace(t *testing.T) {
 	}
 }
 
+// A table too wide for the screen loses its endpoints before its detail.
+func TestLiveViewLeavesOutEndpointsWhenNarrow(t *testing.T) {
+	report := session.NewReport([]session.Session{stagingSession})
+	cases := []struct {
+		width int
+		want  []string
+	}{
+		{80, []string{
+			"STATE    SESSION       ALPHA      BETA           DETAIL",
+			"syncing  sync_staging  /work/api  host:/srv/api  staging-beta 7/20 files",
+		}},
+		{50, []string{
+			"STATE    SESSION       DETAIL",
+			"syncing  sync_staging  staging-beta 7/20 files",
+		}},
+	}
+	for _, testCase := range cases {
+		terminal := &screen{width: testCase.width, height: 24}
+		view := &liveView{writer: terminal, size: terminal.size}
+		if err := view.show(report); err != nil {
+			t.Fatal(err)
+		}
+		lines := append(testCase.want, "", "syncing: 1 syncing")
+		want := cursorHome + strings.Join(lines, clearToLineEnd+"\n") + clearToLineEnd + clearToScreenEnd
+		if terminal.String() != want {
+			t.Errorf("at width %d: frame = %q, want %q", testCase.width, terminal.String(), want)
+		}
+	}
+}
+
+// Nothing is drawn, and the screen is not cleared, before the first report.
+func TestLiveViewStartsOnFirstShow(t *testing.T) {
+	terminal := &screen{width: 80, height: 24}
+	view := &liveView{writer: terminal, size: terminal.size}
+
+	_, stop := view.startOnFirstShow(context.Background())
+	stop()
+	if terminal.Len() != 0 {
+		t.Errorf("a view without reports wrote %q", terminal.String())
+	}
+
+	show, stop := view.startOnFirstShow(context.Background())
+	if err := show(session.NewReport(nil)); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	if got := terminal.String(); !strings.HasPrefix(got, hideCursor+clearScreen) || !strings.HasSuffix(got, "\n"+showCursor) {
+		t.Errorf("screen = %q, want it prepared, drawn and restored", got)
+	}
+}
+
 func TestLiveViewRedrawsAfterResize(t *testing.T) {
 	terminal := &screen{width: 6, height: 24}
 	view := &liveView{writer: terminal, size: terminal.size}
