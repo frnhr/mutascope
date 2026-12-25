@@ -362,7 +362,11 @@ func TestImmediateListTimesOut(t *testing.T) {
 		t.Fatal("the waiting List call did not reach the daemon")
 	}
 
-	_, err := client.List(context.Background(), Query{}, 0)
+	// Bounded, so that a List call without a timeout fails the test instead of
+	// hanging it.
+	bounded, cancelBounded := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelBounded()
+	_, err := client.List(bounded, Query{}, 0)
 	if err == nil || !strings.Contains(err.Error(), "did not answer") {
 		t.Errorf("List error = %v, want a timeout error", err)
 	}

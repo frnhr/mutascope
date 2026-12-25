@@ -194,8 +194,12 @@ func TestWatchChecksQuietDaemon(t *testing.T) {
 	checkError := errors.New("the daemon did not answer")
 	lister := &quietLister{checks: []Snapshot{{Index: 1}, {Index: 4}}, checkError: checkError}
 
+	// Bounded, so that a Watch without the check fails the test instead of
+	// hanging it.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	var handled []uint64
-	err := Watch(context.Background(), lister, Query{}, 0, func(snapshot Snapshot) error {
+	err := Watch(ctx, lister, Query{}, 0, func(snapshot Snapshot) error {
 		handled = append(handled, snapshot.Index)
 		return nil
 	})
