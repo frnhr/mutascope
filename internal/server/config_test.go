@@ -25,7 +25,7 @@ func TestReadConfigCollectsNames(t *testing.T) {
 	directory := t.TempDir()
 	path := writeConfig(t, directory, "config", strings.Join([]string{
 		"# Host commented-out",
-		"Include parts/*.conf",
+		"Include parts/*.conf ${MUTASCOPE_TEST_PARTS}/more ${MUTASCOPE_TEST_MISSING}",
 		"Host web www",
 		"  HostName web.example.com",
 		"HOST = equals",
@@ -37,13 +37,15 @@ func TestReadConfigCollectsNames(t *testing.T) {
 	}, "\r\n"))
 	writeConfig(t, directory, "parts/b.conf", "Host second\n")
 	writeConfig(t, directory, "parts/a.conf", "Host first\n")
+	writeConfig(t, directory, "elsewhere/more", "Host variable\n")
+	t.Setenv("MUTASCOPE_TEST_PARTS", "elsewhere")
 	writeConfig(t, directory, "parts/ignored.txt", "Host ignored\n")
 
 	config, err := readConfig(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"first", "second", "web", "www", "equals", "quoted name", "single", `es"caped`, `back\slash`, "plain", "last"}
+	want := []string{"first", "second", "variable", "web", "www", "equals", "quoted name", "single", `es"caped`, `back\slash`, "plain", "last"}
 	if !slices.Equal(config.names, want) {
 		t.Errorf("names = %q, want %q", config.names, want)
 	}

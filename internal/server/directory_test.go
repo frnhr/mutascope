@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -49,14 +50,19 @@ func remote(user, host string, port uint32) session.Endpoint {
 	return session.Endpoint{Protocol: session.ProtocolSSH, User: user, Host: host, Port: port}
 }
 
-// named returns the server of an endpoint after an update.
+// locate is the server of one endpoint.
+func locate(directory *Directory, endpoint session.Endpoint) Server {
+	return directory.Locate([]session.Endpoint{endpoint})(endpoint)
+}
+
+// named is the server of one endpoint after an update.
 func named(t *testing.T, directory *Directory, endpoint session.Endpoint) Server {
 	t.Helper()
-	directory.Locate(endpoint)
+	locate(directory, endpoint)
 	if _, err := directory.Update(context.Background()); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
-	return directory.Locate(endpoint)
+	return locate(directory, endpoint)
 }
 
 // These tests run the real ssh, which only prints what it would do.
@@ -107,12 +113,37 @@ func TestServerIdentity(t *testing.T) {
 		remote("", "route-a", 0),
 		remote("", "route-b", 0),
 		{Protocol: session.ProtocolDocker, Host: "web"},
+		{Protocol: session.ProtocolDocker, Host: "web", Docker: "production"},
 		{Protocol: session.ProtocolLocal},
 	} {
 		if other, known := seen[id(endpoint)]; known {
 			t.Errorf("%+v and %+v are one server", endpoint, other)
 		}
 		seen[id(endpoint)] = endpoint
+	}
+}
+
+// The answers of one call of Locate do not change, and servers that are not
+// asked for any more are left alone.
+func TestLocateIsASnapshot(t *testing.T) {
+	directory := testDirectory(t, testConfig)
+	endpoint := remote("dev", "192.0.2.10", 0)
+	before := directory.Locate([]session.Endpoint{endpoint})
+	if changed, err := directory.Update(context.Background()); !changed || err != nil {
+		t.Fatalf("Update = %v, %v, want a change", changed, err)
+	}
+	if got := before(endpoint).Name; got != "192.0.2.10" {
+		t.Errorf("an earlier answer has changed to %q", got)
+	}
+	if got := locate(directory, endpoint).Name; got != "web" {
+		t.Errorf("name = %q, want %q", got, "web")
+	}
+
+	directory.Locate([]session.Endpoint{{Protocol: session.ProtocolLocal}})
+	t.Setenv("MUTAGEN_SSH_PATH", t.TempDir())
+	writeConfig(t, filepath.Dir(directory.path), "config", "Host new\n")
+	if changed, err := directory.Update(context.Background()); changed || err != nil {
+		t.Errorf("Update without SSH servers = %v, %v, want no use of ssh", changed, err)
 	}
 }
 
@@ -123,7 +154,7 @@ func TestUpdateReportsChanges(t *testing.T) {
 	if changed, err := directory.Update(context.Background()); changed || err != nil {
 		t.Errorf("Update without servers = %v, %v, want no change", changed, err)
 	}
-	got := directory.Locate(remote("dev", "192.0.2.10", 2222))
+	got := locate(directory, remote("dev", "192.0.2.10", 2222))
 	if got.Name != "192.0.2.10:2222" || got.Address != "dev@192.0.2.10:2222" {
 		t.Errorf("Locate() before the update = %+v, want the host name", got)
 	}
@@ -171,11 +202,11 @@ func TestUpdateWithoutSSH(t *testing.T) {
 	t.Setenv("MUTAGEN_SSH_PATH", t.TempDir())
 	directory := testDirectory(t, testConfig)
 	endpoint := remote("dev", "192.0.2.10", 0)
-	directory.Locate(endpoint)
+	locate(directory, endpoint)
 	if changed, err := directory.Update(context.Background()); changed || err == nil {
 		t.Errorf("Update = %v, %v, want an error and no change", changed, err)
 	}
-	if got := directory.Locate(endpoint).Name; got != "192.0.2.10" {
+	if got := locate(directory, endpoint).Name; got != "192.0.2.10" {
 		t.Errorf("name = %q, want the host name", got)
 	}
 	if _, err := directory.Update(context.Background()); err != nil {
@@ -184,35 +215,52 @@ func TestUpdateWithoutSSH(t *testing.T) {
 }
 
 // A program in the configuration that hangs delays the update, but not for
-// long, and Locate not at all.
+// long, and Locate not at all. It is not left behind either.
 func TestUpdateIsBounded(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("needs a sleep command")
 	}
 	usual := resolveTimeout
-	resolveTimeout = 200 * time.Millisecond
+	resolveTimeout = 2 * time.Second
 	t.Cleanup(func() { resolveTimeout = usual })
 
-	directory := testDirectory(t, "Match exec \"sleep 20\"\n    User somebody\n")
+	folder := t.TempDir()
+	started, ended := filepath.Join(folder, "started"), filepath.Join(folder, "ended")
+	exists := func(path string) bool {
+		_, err := os.Stat(path)
+		return err == nil
+	}
+	directory := testDirectory(t, "Match exec \"touch "+started+"; sleep 4; touch "+ended+"\"\n    User somebody\n")
 	endpoint := remote("dev", "192.0.2.10", 0)
-	directory.Locate(endpoint)
+	locate(directory, endpoint)
 	finished := make(chan error, 1)
 	go func() {
 		_, err := directory.Update(context.Background())
 		finished <- err
 	}()
-	time.Sleep(50 * time.Millisecond)
-	started := time.Now()
-	directory.Locate(endpoint)
-	if waited := time.Since(started); waited > 50*time.Millisecond {
-		t.Errorf("Locate waited %v for the update", waited)
+	for !exists(started) {
+		select {
+		case err := <-finished:
+			t.Fatalf("Update ended before the program had started: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	locate(directory, endpoint)
+	select {
+	case err := <-finished:
+		t.Fatalf("Locate waited for the update, which ended with %v", err)
+	default:
 	}
 	select {
 	case err := <-finished:
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("Update error = %v, want a timeout", err)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(20 * time.Second):
 		t.Fatal("Update did not end")
+	}
+	time.Sleep(4 * time.Second)
+	if exists(ended) {
+		t.Error("the program went on after the timeout")
 	}
 }

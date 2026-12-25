@@ -17,7 +17,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mutagen-io/mutagen/pkg/agent/transport"
 	"github.com/mutagen-io/mutagen/pkg/ssh"
 
 	"github.com/frnhr/mutascope/internal/session"
@@ -74,6 +73,9 @@ func (d destination) server() Server {
 //
 // Locate answers at once with what is known, and Update finds out the rest. So
 // a slow or broken ssh delays names, and nothing else.
+//
+// It only deals with the servers of the latest call of Locate. When there are
+// none, ssh does not run.
 type Directory struct {
 	// path is the configuration file. custom means it is not the default one,
 	// so ssh has to be told.
@@ -82,7 +84,7 @@ type Directory struct {
 
 	// mutex guards servers. It is not held while ssh runs.
 	mutex sync.Mutex
-	// servers are the destinations that Locate was asked for.
+	// servers are the destinations of the latest call of Locate.
 	servers map[destination]Server
 
 	// updating guards the rest, which only Update uses.
@@ -106,33 +108,45 @@ func NewDirectory() (*Directory, error) {
 	return &Directory{path: filepath.Join(home, ".ssh", "config")}, nil
 }
 
-// Locate finds the server of an endpoint. It does not wait: an SSH server goes
+// Locate finds the servers of endpoints. It does not wait: an SSH server goes
 // by its host name until Update has found its name.
-func (d *Directory) Locate(endpoint session.Endpoint) Server {
-	switch endpoint.Protocol {
-	case session.ProtocolLocal:
-		return ThisComputer
-	case session.ProtocolSSH:
-	default:
-		protocol := string(endpoint.Protocol)
-		return Server{ID: protocol + " " + endpoint.Host, Name: endpoint.Host, Address: protocol}
-	}
-
-	place := destination{endpoint.User, endpoint.Host, endpoint.Port}
+func (d *Directory) Locate(endpoints []session.Endpoint) func(session.Endpoint) Server {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
-	if found, known := d.servers[place]; known {
-		return found
+	servers := map[destination]Server{}
+	for _, endpoint := range endpoints {
+		if endpoint.Protocol != session.ProtocolSSH {
+			continue
+		}
+		place := destination{endpoint.User, endpoint.Host, endpoint.Port}
+		found, known := d.servers[place]
+		if !known {
+			found = place.server()
+		}
+		servers[place] = found
 	}
-	if d.servers == nil {
-		d.servers = map[destination]Server{}
+	d.servers = servers
+
+	// Update replaces the map and does not change it, so the answers stay the
+	// same.
+	return func(endpoint session.Endpoint) Server {
+		switch endpoint.Protocol {
+		case session.ProtocolLocal:
+			return ThisComputer
+		case session.ProtocolSSH:
+			return servers[destination{endpoint.User, endpoint.Host, endpoint.Port}]
+		default:
+			address := string(endpoint.Protocol)
+			if endpoint.Docker != "" {
+				address += " " + endpoint.Docker
+			}
+			return Server{ID: address + " " + endpoint.Host, Name: endpoint.Host, Address: address}
+		}
 	}
-	d.servers[place] = place.server()
-	return d.servers[place]
 }
 
-// Update finds the names of the servers that Locate was asked for, and reports
-// whether Locate now has other answers. It reads the SSH configuration again
+// Update finds the names of the servers of the latest call of Locate, and
+// reports whether Locate would now answer otherwise. It reads the SSH configuration again
 // each time, and runs ssh only for what is new, or what failed a while ago.
 func (d *Directory) Update(ctx context.Context) (changed bool, err error) {
 	d.updating.Lock()
@@ -157,12 +171,15 @@ func (d *Directory) Update(ctx context.Context) (changed bool, err error) {
 
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
+	// The destinations can be others by now.
+	servers := maps.Clone(d.servers)
 	for _, place := range places {
-		if found := d.server(place); d.servers[place] != found {
-			d.servers[place] = found
-			changed = true
+		if before, wanted := servers[place]; wanted {
+			servers[place] = d.server(place)
+			changed = changed || servers[place] != before
 		}
 	}
+	d.servers = servers
 	return changed, err
 }
 
@@ -185,6 +202,9 @@ func (d *Directory) resolveAll(ctx context.Context, places []destination) error 
 		running.Go(func() {
 			free <- struct{}{}
 			defer func() { <-free }()
+			if !d.wanted(place) {
+				return
+			}
 			found, err := d.resolve(ctx, place)
 
 			mutex.Lock()
@@ -200,6 +220,17 @@ func (d *Directory) resolveAll(ctx context.Context, places []destination) error 
 	running.Wait()
 	slices.SortFunc(failures, func(first, second error) int { return cmp.Compare(first.Error(), second.Error()) })
 	return errors.Join(failures...)
+}
+
+// wanted reports whether a destination is still of use: it belongs to the
+// latest call of Locate, or it is a name that one of those might have.
+func (d *Directory) wanted(place destination) bool {
+	d.mutex.Lock()
+	defer d.mutex.Unlock()
+	if _, located := d.servers[place]; located {
+		return true
+	}
+	return len(d.servers) > 0 && slices.Contains(d.names, place.host)
 }
 
 // server names a destination, with the targets known.
@@ -277,10 +308,8 @@ func (d *Directory) resolve(ctx context.Context, place destination) (target, err
 	if err != nil {
 		return target{}, err
 	}
-	// As Mutagen does it. On Windows, no console window appears.
-	command.SysProcAttr = transport.ProcessAttributes()
-	// A program that the configuration runs can outlive ssh and keep its
-	// output open.
+	ownTree(command)
+	// In case something still keeps the output open.
 	command.WaitDelay = time.Second
 	output, err := command.Output()
 	if err != nil {

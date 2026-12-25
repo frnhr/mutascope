@@ -6,8 +6,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
+
+// environmentVariable is how an Include pattern names a variable.
+var environmentVariable = regexp.MustCompile(`\$\{\w+\}`)
 
 // maximumIncludeDepth is how deep Include directives are followed, as in
 // OpenSSH.
@@ -69,6 +73,16 @@ func (c *configFiles) read(path, directory string, depth int) error {
 }
 
 func (c *configFiles) include(pattern, directory string, depth int) error {
+	missing := false
+	pattern = environmentVariable.ReplaceAllStringFunc(pattern, func(name string) string {
+		value, known := os.LookupEnv(name[2 : len(name)-1])
+		missing = missing || !known
+		return value
+	})
+	if missing {
+		// As OpenSSH does it.
+		return nil
+	}
 	if rest, inHome := strings.CutPrefix(pattern, "~/"); inHome {
 		home, err := os.UserHomeDir()
 		if err != nil {
