@@ -3,11 +3,17 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/spf13/cobra"
+
+	"github.com/frnhr/mutascope/internal/daemon"
 )
 
 // Exit codes, as defined in spec/04-cli.md.
@@ -26,9 +32,41 @@ type options struct {
 	json bool
 }
 
-// Run executes the command line and returns the process exit code.
+// sessionSource is what commands need from the daemon client.
+type sessionSource interface {
+	List(ctx context.Context, query daemon.Query, previousIndex uint64) (daemon.Snapshot, error)
+	Close() error
+}
+
+// connector opens a sessionSource. Tests replace it.
+type connector func(ctx context.Context) (sessionSource, error)
+
+// connectToDaemon is the connector used outside tests.
+func connectToDaemon(ctx context.Context) (sessionSource, error) {
+	endpoint, err := daemon.EndpointPath()
+	if err != nil {
+		return nil, err
+	}
+	return daemon.Connect(ctx, endpoint)
+}
+
+// Run executes the command line and returns the process exit code. An
+// interrupt or a termination signal cancels the running command.
 func Run(arguments []string, stdout, stderr io.Writer) int {
-	root := newRootCommand()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// The first signal cancels the command. After it, signals get their
+	// default effect back, so a second one ends a command that cannot react,
+	// for example because it is blocked on a full output pipe.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
+	return run(ctx, connectToDaemon, arguments, stdout, stderr)
+}
+
+func run(ctx context.Context, connect connector, arguments []string, stdout, stderr io.Writer) int {
+	root := newRootCommand(connect)
 	// Cobra reads os.Args when given nil arguments.
 	if arguments == nil {
 		arguments = []string{}
@@ -37,19 +75,20 @@ func Run(arguments []string, stdout, stderr io.Writer) int {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
-	err := root.Execute()
+	err := root.ExecuteContext(ctx)
 	switch {
 	case err == nil:
 		return ExitOK
 	case errors.Is(err, errFindings):
 		return ExitFindings
 	default:
-		fmt.Fprintf(stderr, "Error: %v\n", err)
+		// The message can quote text from outside, such as a session name.
+		fmt.Fprintf(stderr, "Error: %s\n", printable(err.Error()))
 		return ExitFailure
 	}
 }
 
-func newRootCommand() *cobra.Command {
+func newRootCommand(connect connector) *cobra.Command {
 	shared := &options{}
 
 	root := &cobra.Command{
@@ -68,6 +107,7 @@ func newRootCommand() *cobra.Command {
 	root.CompletionOptions.HiddenDefaultCmd = true
 
 	root.AddCommand(newVersionCommand(shared))
+	root.AddCommand(newStatusCommand(shared, connect))
 
 	return root
 }

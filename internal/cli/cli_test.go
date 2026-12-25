@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -10,16 +12,27 @@ import (
 	"github.com/frnhr/mutascope/internal/daemon"
 )
 
-// run executes the command line and returns its exit code and output.
-func run(t *testing.T, arguments ...string) (int, string, string) {
+// noDaemon is the connector for tests of commands that must not connect.
+func noDaemon(context.Context) (sessionSource, error) {
+	return nil, errors.New("this command must not connect to the daemon")
+}
+
+// execute runs the command line without a daemon and returns its exit code
+// and output.
+func execute(t *testing.T, arguments ...string) (int, string, string) {
+	t.Helper()
+	return executeWith(t, noDaemon, arguments...)
+}
+
+func executeWith(t *testing.T, connect connector, arguments ...string) (int, string, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := Run(arguments, &stdout, &stderr)
+	code := run(context.Background(), connect, arguments, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
 func TestVersion(t *testing.T) {
-	code, stdout, stderr := run(t, "version")
+	code, stdout, stderr := execute(t, "version")
 	if code != ExitOK {
 		t.Fatalf("exit code = %d, want %d (stderr: %q)", code, ExitOK, stderr)
 	}
@@ -29,7 +42,7 @@ func TestVersion(t *testing.T) {
 }
 
 func TestVersionJSON(t *testing.T) {
-	code, stdout, _ := run(t, "version", "--json")
+	code, stdout, _ := execute(t, "version", "--json")
 	if code != ExitOK {
 		t.Fatalf("exit code = %d, want %d", code, ExitOK)
 	}
@@ -46,7 +59,7 @@ func TestVersionJSON(t *testing.T) {
 }
 
 func TestUnknownCommandFails(t *testing.T) {
-	code, stdout, stderr := run(t, "no-such-command")
+	code, stdout, stderr := execute(t, "no-such-command")
 	if code != ExitFailure {
 		t.Errorf("exit code = %d, want %d", code, ExitFailure)
 	}
