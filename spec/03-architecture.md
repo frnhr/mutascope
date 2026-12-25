@@ -59,6 +59,8 @@ Mutascope never starts the daemon. It observes; starting is Mutagen's job.
 
 A daemon client is one connection and never reconnects by itself. When the daemon goes away, the caller connects again, which repeats the version check.
 
+A request for the current state fails after 10 seconds without an answer. A watch that sees no change for a minute asks for the current state, so a daemon that hangs is noticed.
+
 The gRPC client requires the daemon to be the exact Mutagen version Mutascope was built against, and fails with both version numbers otherwise. Mutagen's own CLI applies the same rule.
 
 ## State

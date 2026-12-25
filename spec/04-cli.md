@@ -73,7 +73,7 @@ Sessions are listed worst first. `mutascope status [session...]` and `--label-se
 
 The view shows the latest state at most four times a second. Changes closer together are merged, so a state that lasted less than that may never be shown.
 
-`watch` exits `0` when interrupted, whatever the state of the sessions, and `2` when the daemon goes away.
+`watch` exits `0` when interrupted, whatever the state of the sessions, and `2` when the daemon goes away or stops answering.
 
 In tables, characters that are not printable are shown as escapes such as `\n` or `\x1b`. JSON output keeps the original text.
 

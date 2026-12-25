@@ -37,6 +37,11 @@ var MutagenVersion = mutagen.Version
 // a daemon that needs longer is not working. Tests shorten it.
 var connectTimeout = 2 * time.Second
 
+// requestTimeout bounds a List call that does not wait for a change. It is
+// longer than connectTimeout because the answer grows with the sessions.
+// Tests shorten it.
+var requestTimeout = 10 * time.Second
+
 // ErrNotRunning means no Mutagen daemon listens at the endpoint: the endpoint
 // does not exist, or a daemon that is gone left it behind.
 var ErrNotRunning = errors.New("the Mutagen daemon is not running (start it with \"mutagen daemon start\")")
@@ -212,8 +217,8 @@ type Snapshot struct {
 }
 
 // List returns the state of the selected sessions. With previousIndex 0 it
-// returns at once. With the Index of an earlier Snapshot it waits until the
-// daemon's state changes, or until ctx ends.
+// returns at once, or fails after requestTimeout. With the Index of an earlier
+// Snapshot it waits until the daemon's state changes, or until ctx ends.
 //
 // The index counts changes to any session of the daemon, selected or not. A
 // call that waited can therefore return sessions equal to the ones before, and
@@ -238,11 +243,19 @@ func (c *Client) List(ctx context.Context, query Query, previousIndex uint64) (S
 		}
 	}
 
-	response, err := c.synchronization.List(ctx, request)
+	callCtx := ctx
+	if previousIndex == 0 {
+		var cancel context.CancelFunc
+		callCtx, cancel = context.WithTimeout(ctx, requestTimeout)
+		defer cancel()
+	}
+	response, err := c.synchronization.List(callCtx, request)
 	if err != nil {
 		switch {
 		case ctx.Err() != nil:
 			return Snapshot{}, ctx.Err()
+		case callCtx.Err() != nil:
+			return Snapshot{}, fmt.Errorf("the Mutagen daemon did not answer within %v", requestTimeout)
 		case status.Code(err) == codes.Unavailable:
 			return Snapshot{}, ErrConnectionLost
 		default:
