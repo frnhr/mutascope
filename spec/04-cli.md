@@ -37,7 +37,7 @@ Each session has one state.
 
 The first matching row wins.
 
-`status` and `watch` reduce all sessions to one summary: the first of `problem`, `connecting`, `syncing` that any session is in, else `idle`. Paused sessions do not affect the summary.
+`status` and `watch` reduce all sessions to one summary: the first of `problem`, `connecting`, `syncing` that any session is in, else `idle`. Paused sessions do not affect the summary. Without sessions, the summary is `none`.
 
 Mutagen does not report why a first connection fails. A session whose endpoint is unreachable when the daemon starts therefore stays `connecting`, not `problem`. Session diagnosis will flag a session that stays there too long.
 

@@ -19,6 +19,7 @@ func TestTrayIcon(t *testing.T) {
 		{"connecting", color.NRGBA{R: 0xd9, G: 0x8e, B: 0x04, A: 0xff}},
 		{"syncing", color.NRGBA{R: 0x2f, G: 0x81, B: 0xf7, A: 0xff}},
 		{"idle", color.NRGBA{R: 0x2f, G: 0xb3, B: 0x44, A: 0xff}},
+		{"none", transparent},
 		{stateUnavailable, transparent},
 	}
 	for _, testCase := range cases {
@@ -59,7 +60,8 @@ func TestTrayIcon(t *testing.T) {
 	}
 }
 
-// Every summary state has its own icon.
+// Every summary state of one or more sessions has its own icon. No sessions
+// and unavailable sessions share the empty ring.
 func TestTrayIconsDiffer(t *testing.T) {
 	seen := map[string]string{}
 	for _, state := range []string{"problem", "connecting", "syncing", "idle", stateUnavailable} {

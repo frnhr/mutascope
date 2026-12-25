@@ -20,7 +20,8 @@ const stateUnavailable = "unavailable"
 // already escaped with session.Printable, so that no text can, for example,
 // show a file name back to front.
 type view struct {
-	// State is the summary state, or stateUnavailable.
+	// State is the summary state, which is "none" without sessions, or
+	// stateUnavailable.
 	State string `json:"state"`
 	// Message says why the state is unavailable. It is empty otherwise.
 	Message string `json:"message"`

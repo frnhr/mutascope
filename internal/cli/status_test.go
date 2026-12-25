@@ -126,6 +126,15 @@ func TestStatusWithoutSessions(t *testing.T) {
 	if stdout != "No sessions\n" {
 		t.Errorf("stdout = %q, want %q", stdout, "No sessions\n")
 	}
+
+	_, stdout, _ = executeWith(t, source.connect, "status", "--json")
+	var report session.Report
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Summary.State != session.StateNone {
+		t.Errorf("JSON summary state = %q, want %q", report.Summary.State, session.StateNone)
+	}
 }
 
 // Text from outside must not reach the terminal as control characters.

@@ -37,6 +37,8 @@ const (
 	StateConnecting State = "connecting"
 	StateIdle       State = "idle"
 	StateSyncing    State = "syncing"
+	// StateNone is the summary of no sessions. No session is in it.
+	StateNone State = "none"
 )
 
 // Staging is the progress of files being transferred to an endpoint.

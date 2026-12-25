@@ -48,7 +48,7 @@ func TestSummarize(t *testing.T) {
 		sessions []Session
 		want     Summary
 	}{
-		{"no sessions", nil, Summary{State: StateIdle}},
+		{"no sessions", nil, Summary{State: StateNone}},
 		{"all idle", []Session{idle, idle}, Summary{State: StateIdle, Idle: 2}},
 		{"syncing beats idle", []Session{idle, syncing}, Summary{State: StateSyncing, Idle: 1, Syncing: 1}},
 		{"connecting beats syncing", []Session{syncing, connecting}, Summary{State: StateConnecting, Connecting: 1, Syncing: 1}},

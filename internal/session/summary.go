@@ -13,8 +13,11 @@ type Summary struct {
 }
 
 // Summarize computes the summary of sessions. Paused sessions are counted but
-// do not affect the summary state.
+// do not affect the summary state. Without sessions, the state is StateNone.
 func Summarize(sessions []Session) Summary {
+	if len(sessions) == 0 {
+		return Summary{State: StateNone}
+	}
 	summary := Summary{State: StateIdle}
 	for _, session := range sessions {
 		switch session.State() {

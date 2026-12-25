@@ -47,6 +47,19 @@ func TestNewViewOfSessions(t *testing.T) {
 	}
 }
 
+func TestNewViewWithoutSessions(t *testing.T) {
+	got := newView(daemon.Update{})
+	want := view{
+		State:    "none",
+		Counts:   []stateCount{},
+		Sessions: []sessionRow{},
+		tooltip:  "Mutascope: none",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("newView() =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
 func TestNewViewWhenUnavailable(t *testing.T) {
 	cases := []struct {
 		name string
