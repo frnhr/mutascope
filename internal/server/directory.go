@@ -26,6 +26,8 @@ const (
 	resolveTimeout = 5 * time.Second
 	// resolveLimit is how many ssh processes run at the same time.
 	resolveLimit = 8
+	// defaultPort is the SSH port that goes without saying.
+	defaultPort = "22"
 )
 
 // Server is a place that sessions synchronize with.
@@ -53,7 +55,7 @@ func (t target) String() string {
 	if t.user != "" {
 		text = t.user + "@" + text
 	}
-	if t.port != "" && t.port != "22" {
+	if t.port != "" && t.port != defaultPort {
 		text += ":" + t.port
 	}
 	return text
@@ -220,6 +222,10 @@ func (d *Directory) locate(ctx context.Context, place destination) (Server, erro
 	}
 	if name == "" {
 		name = place.host
+		// Another port can be another machine, as behind a router.
+		if reached.port != "" && reached.port != defaultPort {
+			name += ":" + reached.port
+		}
 	}
 	return Server{Name: name, Address: reached.String()}, nil
 }

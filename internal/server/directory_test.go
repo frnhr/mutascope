@@ -70,6 +70,7 @@ func TestLocate(t *testing.T) {
 		{"another port", remote("dev", "192.0.2.10", 2222), Server{"web-alternate", "dev@192.0.2.10:2222"}},
 		{"the same address behind a jump host", remote("", "inside", 0), Server{"inside", "dev@192.0.2.10"}},
 		{"not in the configuration", remote("dev", "other.example.com", 0), Server{"other.example.com", "dev@other.example.com"}},
+		{"not in the configuration, on another port", remote("dev", "other.example.com", 2222), Server{"other.example.com:2222", "dev@other.example.com:2222"}},
 		{"with the settings for all hosts", remote("", "other.example.com", 0), Server{"other.example.com", "somebody@other.example.com"}},
 		{"this computer", session.Endpoint{Protocol: session.ProtocolLocal, Path: "/work"}, ThisComputer},
 		{"a container", session.Endpoint{Protocol: session.ProtocolDocker, Host: "database"}, Server{"database", "docker"}},
