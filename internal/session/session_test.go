@@ -18,7 +18,7 @@ func TestState(t *testing.T) {
 		{"connecting", Session{Status: StatusConnectingBeta}, StateConnecting},
 		{"disconnected before first connect", Session{Status: StatusDisconnected}, StateConnecting},
 		{"reconnecting after a failure", Session{Status: StatusConnectingAlpha, LastError: "connection lost"}, StateConnecting},
-		{"waiting to reconnect after a failure", Session{Status: StatusDisconnected, LastError: "connection lost"}, StateConnecting},
+		{"waiting to try again after a failure", Session{Status: StatusDisconnected, LastError: "staging would exceed allowed entry count"}, StateProblem},
 		{"conflicts while connecting", Session{Status: StatusConnectingBeta, Conflicts: 1}, StateProblem},
 		{"unknown status", Session{Status: "something-new"}, StateSyncing},
 		{"halted", Session{Status: StatusHaltedOnRootDeletion}, StateProblem},
