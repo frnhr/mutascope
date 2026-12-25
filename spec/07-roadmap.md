@@ -9,7 +9,9 @@ Each step is one small pull request.
 3. Daemon client.
 4. `mutascope status`.
 5. `mutascope watch`.
-6. UI technology decision, then the session widget.
+6. A session follower that reconnects when the daemon restarts.
+7. The session widget: tray icon and session list.
+8. "Install CLI tool" in the UI. Needs published releases first.
 
 The daemon client comes early on purpose: it tests the riskiest assumption, that Mutagen's gRPC packages can be reused.
 

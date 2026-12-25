@@ -29,7 +29,7 @@ All logic lives in the core. The CLI and the UI format its results and pass on c
 Go. Two reasons decide it:
 
 - **Mutagen is written in Go.** Its ignore, scan and daemon-client code are importable packages (`pkg/synchronization/core/ignore`, `pkg/service/synchronization`), so Mutascope can reuse the real implementation instead of imitating it.
-- **Distribution.** One static binary per platform for macOS, Windows and Linux, with no runtime to install. Mutagen ships the same way.
+- **Distribution.** The CLI is one static binary per platform for macOS, Windows and Linux, with no runtime to install. Mutagen ships the same way. The UI is a separate application; see [UI](06-ui.md).
 
 Mutascope is MIT-licensed, as is Mutagen's code except its `sspl` directory, which is under the Server Side Public License. Mutascope must not import anything from `sspl`. CI checks this.
 
