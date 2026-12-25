@@ -15,7 +15,7 @@ Showing and diffing the beta side of a conflict needs access to the remote endpo
 The daemon reports at most 10 conflicts per session, and at most 10 scan and 10 transition problems per endpoint. It counts the rest, but does not name them, and its API cannot page through them. Conflict resolution must list and preview every conflict. Options:
 
 - Resolve in batches of ten, listing again after each batch.
-- Find the conflicts from the endpoints' contents, without the daemon.
+- Compute the conflicts as Mutagen does. That needs both endpoints' contents, the session's synchronization mode, and its ancestor, which Mutagen keeps in its data directory (`synchronization/archives`). The contents alone are not enough: the same two sides can be one conflict or none, depending on the ancestor.
 - A change to Mutagen's API.
 
 The resolver must also handle a conflict that changes between preview and resolution, a bulk resolution that fails part way, and a connection that drops during one.

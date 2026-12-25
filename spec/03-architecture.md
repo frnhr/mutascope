@@ -48,7 +48,7 @@ One consequence: Mutascope does not use Mutagen's own validation of session data
 
 ## Talking to Mutagen
 
-Mutascope uses the daemon's gRPC API over its local socket, with the Go client that ships with Mutagen. `List` can wait for a state change instead of polling. The `mutagen` CLI with `--template` output was the alternative: stable and documented, but polling only.
+Mutascope uses the daemon's gRPC API over its local socket, with the Go client that ships with Mutagen. `List` can wait for a state change instead of polling. The alternative was the `mutagen` CLI with `--template` output, which `mutagen sync monitor` can also stream. It is stable and documented, but every call is a second process, and its data arrives as text to parse.
 
 The daemon client hides this from the rest of the core.
 
