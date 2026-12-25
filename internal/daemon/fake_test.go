@@ -1,0 +1,124 @@
+package daemon
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/status"
+
+	"github.com/mutagen-io/mutagen/pkg/ipc"
+	"github.com/mutagen-io/mutagen/pkg/mutagen"
+	daemonsvc "github.com/mutagen-io/mutagen/pkg/service/daemon"
+	synchronizationsvc "github.com/mutagen-io/mutagen/pkg/service/synchronization"
+)
+
+// fakeDaemon is an in-process stand-in for the Mutagen daemon. It serves the
+// same gRPC services over the same IPC transport.
+type fakeDaemon struct {
+	synchronizationsvc.UnimplementedSynchronizationServer
+
+	version *daemonsvc.VersionResponse
+
+	lock         sync.Mutex
+	listResponse *synchronizationsvc.ListResponse
+	listError    error
+	listRequests []*synchronizationsvc.ListRequest
+
+	// With listArrived set, List reports each arriving call on it and then
+	// waits for the call to be cancelled, as the daemon does while nothing
+	// changes. listCancelled then receives one value.
+	listArrived   chan struct{}
+	listCancelled chan struct{}
+}
+
+// fakeVersionService is the daemon's own service. It is a separate type
+// because both services define a Terminate method.
+type fakeVersionService struct {
+	daemonsvc.UnimplementedDaemonServer
+	fake *fakeDaemon
+}
+
+func (s *fakeVersionService) Version(context.Context, *daemonsvc.VersionRequest) (*daemonsvc.VersionResponse, error) {
+	return s.fake.version, nil
+}
+
+func (f *fakeDaemon) List(ctx context.Context, request *synchronizationsvc.ListRequest) (*synchronizationsvc.ListResponse, error) {
+	if f.listArrived != nil {
+		f.listArrived <- struct{}{}
+		<-ctx.Done()
+		f.listCancelled <- struct{}{}
+		return nil, status.FromContextError(ctx.Err()).Err()
+	}
+
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	f.listRequests = append(f.listRequests, request)
+	return f.listResponse, f.listError
+}
+
+// temporaryEndpoint returns an endpoint path in a new directory. The path is
+// kept short because Unix socket paths are limited to about 100 bytes, which
+// t.TempDir can exceed.
+func temporaryEndpoint(t *testing.T) string {
+	t.Helper()
+	directory, err := os.MkdirTemp("", "mutascope")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(directory) })
+	return filepath.Join(directory, "daemon.sock")
+}
+
+// startFakeDaemon serves a fake daemon of the Mutagen version this build
+// expects and returns it with its endpoint path.
+func startFakeDaemon(t *testing.T) (*fakeDaemon, string) {
+	t.Helper()
+	endpoint := temporaryEndpoint(t)
+	fake, _ := startFakeDaemonAt(t, endpoint)
+	return fake, endpoint
+}
+
+// startFakeDaemonAt serves a fake daemon at endpoint. The returned function
+// stops it, as does the end of the test.
+func startFakeDaemonAt(t *testing.T, endpoint string) (*fakeDaemon, func()) {
+	t.Helper()
+	listener, err := ipc.NewListener(endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fake := &fakeDaemon{
+		version: &daemonsvc.VersionResponse{
+			Major: mutagen.VersionMajor,
+			Minor: mutagen.VersionMinor,
+			Patch: mutagen.VersionPatch,
+			Tag:   mutagen.VersionTag,
+		},
+		listResponse: &synchronizationsvc.ListResponse{},
+	}
+	server := grpc.NewServer()
+	daemonsvc.RegisterDaemonServer(server, &fakeVersionService{fake: fake})
+	synchronizationsvc.RegisterSynchronizationServer(server, fake)
+	go func() {
+		// A server that fails to serve shows as a failed connection.
+		_ = server.Serve(listener)
+	}()
+	t.Cleanup(server.Stop)
+
+	return fake, server.Stop
+}
+
+// connect connects to the fake daemon and closes the client with the test.
+func connect(t *testing.T, endpoint string) *Client {
+	t.Helper()
+	client, err := Connect(context.Background(), endpoint)
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	t.Cleanup(func() { client.Close() })
+	return client
+}
