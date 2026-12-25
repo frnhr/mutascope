@@ -25,11 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
-      # The race detector needs cgo, which the Windows runner is not set up for.
       - run: go test -race ./...
-        if: runner.os != 'Windows'
-      - run: go test ./...
-        if: runner.os == 'Windows'
       - run: go build ./cmd/mutascope
 
   integration:
@@ -67,9 +63,6 @@ jobs:
           tar -xzf "$archive"
           echo "$RUNNER_TEMP/mutagen" >> "$GITHUB_PATH"
       - run: go test -race -tags integration -run TestRealDaemon ./internal/daemon
-        if: runner.os != 'Windows'
-      - run: go test -tags integration -run TestRealDaemon ./internal/daemon
-        if: runner.os == 'Windows'
 
   ui:
     strategy:
@@ -91,9 +84,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
       - run: go vet ./...
       - run: go test -race ./...
-        if: runner.os != 'Windows'
-      - run: go test ./...
-        if: runner.os == 'Windows'
       - run: go build -tags production .
       # Here, not in the lint job, because it needs the GTK packages.
       - uses: golangci/golangci-lint-action@v9
