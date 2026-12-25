@@ -56,12 +56,13 @@ func convert(state *synchronization.State) session.Session {
 	// MarshalText cannot fail: it maps unknown statuses to "unknown".
 	statusText, _ := state.Status.MarshalText()
 
-	result := session.Session{
+	return session.Session{
 		Identifier:       state.Session.Identifier,
 		Name:             state.Session.Name,
 		Labels:           state.Session.Labels,
-		Alpha:            convertEndpoint(state.AlphaState),
-		Beta:             convertEndpoint(state.BetaState),
+		Alpha:            convertEndpoint(state.Session.Alpha, state.AlphaState),
+		Beta:             convertEndpoint(state.Session.Beta, state.BetaState),
+		Mode:             mode(state.Session),
 		Paused:           state.Session.Paused,
 		Manual:           manual(state.Session),
 		Status:           session.Status(statusText),
@@ -69,10 +70,17 @@ func convert(state *synchronization.State) session.Session {
 		SuccessfulCycles: state.SuccessfulCycles,
 		Conflicts:        uint64(len(state.Conflicts)) + state.ExcludedConflicts,
 	}
-	// An empty prefix leaves Docker environment variables out of the URL.
-	result.Alpha.URL = state.Session.Alpha.Format("")
-	result.Beta.URL = state.Session.Beta.Format("")
-	return result
+}
+
+// mode is the synchronization mode of a session.
+func mode(source *synchronization.Session) session.Mode {
+	mode := source.GetConfiguration().GetSynchronizationMode()
+	if mode.IsDefault() {
+		mode = source.Version.DefaultSynchronizationMode()
+	}
+	// MarshalText cannot fail: it maps unknown modes to "unknown".
+	text, _ := mode.MarshalText()
+	return session.Mode(text)
 }
 
 // manual reports whether both endpoints are in no-watch mode. Mutagen then
@@ -89,8 +97,17 @@ func manual(source *synchronization.Session) bool {
 	return noWatch(source.ConfigurationAlpha) && noWatch(source.ConfigurationBeta)
 }
 
-func convertEndpoint(state *synchronization.EndpointState) session.Endpoint {
+func convertEndpoint(location *url.URL, state *synchronization.EndpointState) session.Endpoint {
+	// MarshalText cannot fail: it maps unknown protocols to "unknown".
+	protocol, _ := location.Protocol.MarshalText()
 	endpoint := session.Endpoint{
+		// An empty prefix leaves Docker environment variables out of the URL.
+		URL:                location.Format(""),
+		Protocol:           session.Protocol(protocol),
+		User:               location.User,
+		Host:               location.Host,
+		Port:               location.Port,
+		Path:               location.Path,
 		Connected:          state.Connected,
 		Scanned:            state.Scanned,
 		Directories:        state.Directories,

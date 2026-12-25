@@ -3,11 +3,13 @@ package daemon
 import (
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/mutagen-io/mutagen/pkg/identifier"
+	"github.com/mutagen-io/mutagen/pkg/selection"
 	"github.com/mutagen-io/mutagen/pkg/synchronization"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/compression"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
@@ -149,6 +151,8 @@ func TestConvert(t *testing.T) {
 		Labels:     map[string]string{"host": "example"},
 		Alpha: session.Endpoint{
 			URL:           localPath(),
+			Protocol:      session.ProtocolLocal,
+			Path:          localPath(),
 			Connected:     true,
 			Scanned:       true,
 			Directories:   4,
@@ -159,6 +163,10 @@ func TestConvert(t *testing.T) {
 		},
 		Beta: session.Endpoint{
 			URL:                "dev@example.com:/srv/web",
+			Protocol:           session.ProtocolSSH,
+			User:               "dev",
+			Host:               "example.com",
+			Path:               "/srv/web",
 			Connected:          true,
 			TransitionProblems: 3,
 			Staging: &session.Staging{
@@ -168,6 +176,7 @@ func TestConvert(t *testing.T) {
 				ReceivedSize:  2048,
 			},
 		},
+		Mode:             session.ModeTwoWaySafe,
 		Status:           session.StatusStagingBeta,
 		LastError:        "something failed",
 		SuccessfulCycles: 12,
@@ -202,6 +211,33 @@ func TestConvertManual(t *testing.T) {
 				t.Errorf("Manual = %v, want %v", got, testCase.want)
 			}
 		})
+	}
+}
+
+func TestConvertMode(t *testing.T) {
+	for mode, want := range map[core.SynchronizationMode]session.Mode{
+		core.SynchronizationMode_SynchronizationModeDefault:        session.ModeTwoWaySafe,
+		core.SynchronizationMode_SynchronizationModeTwoWaySafe:     session.ModeTwoWaySafe,
+		core.SynchronizationMode_SynchronizationModeTwoWayResolved: session.ModeTwoWayResolved,
+		core.SynchronizationMode_SynchronizationModeOneWaySafe:     session.ModeOneWaySafe,
+		core.SynchronizationMode_SynchronizationModeOneWayReplica:  session.ModeOneWayReplica,
+	} {
+		state := validState(t)
+		state.Session.Configuration.SynchronizationMode = mode
+		got := convert(state).Mode
+		if got != want {
+			t.Errorf("mode %v converts to %q, want %q", mode, got, want)
+		}
+		if oneWay := strings.HasPrefix(string(want), "one-way"); got.OneWay() != oneWay {
+			t.Errorf("%q: OneWay() = %v, want %v", got, got.OneWay(), oneWay)
+		}
+	}
+}
+
+// Mutagen must accept the label that groups sessions.
+func TestSyncLabelIsValid(t *testing.T) {
+	if err := selection.EnsureLabelKeyValid(session.SyncLabel); err != nil {
+		t.Errorf("Mutagen rejects the label key %q: %v", session.SyncLabel, err)
 	}
 }
 

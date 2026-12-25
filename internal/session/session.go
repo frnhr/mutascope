@@ -42,6 +42,32 @@ const (
 	StateNone State = "none"
 )
 
+// Protocol is how Mutagen reaches an endpoint, in Mutagen's own spelling.
+type Protocol string
+
+// The protocols of Mutagen 0.18.
+const (
+	ProtocolLocal  Protocol = "local"
+	ProtocolSSH    Protocol = "ssh"
+	ProtocolDocker Protocol = "docker"
+)
+
+// Mode is how a session treats changes, in Mutagen's own spelling.
+type Mode string
+
+// The modes of Mutagen 0.18.
+const (
+	ModeTwoWaySafe     Mode = "two-way-safe"
+	ModeTwoWayResolved Mode = "two-way-resolved"
+	ModeOneWaySafe     Mode = "one-way-safe"
+	ModeOneWayReplica  Mode = "one-way-replica"
+)
+
+// OneWay reports whether changes go from alpha to beta only.
+func (m Mode) OneWay() bool {
+	return m == ModeOneWaySafe || m == ModeOneWayReplica
+}
+
 // Staging is the progress of files being transferred to an endpoint.
 type Staging struct {
 	Path          string `json:"path"`
@@ -52,7 +78,15 @@ type Staging struct {
 
 // Endpoint is one side of a session.
 type Endpoint struct {
-	URL                string   `json:"url"`
+	URL string `json:"url"`
+	// Protocol, User, Host, Port and Path are the parts of URL. Only Protocol
+	// and Path are set for a folder on this computer. Host is a container for
+	// ProtocolDocker. Port is zero if the URL has none.
+	Protocol           Protocol `json:"protocol"`
+	User               string   `json:"user,omitempty"`
+	Host               string   `json:"host,omitempty"`
+	Port               uint32   `json:"port,omitempty"`
+	Path               string   `json:"path"`
 	Connected          bool     `json:"connected"`
 	Scanned            bool     `json:"scanned"`
 	Directories        uint64   `json:"directories"`
@@ -71,6 +105,7 @@ type Session struct {
 	Labels     map[string]string `json:"labels,omitempty"`
 	Alpha      Endpoint          `json:"alpha"`
 	Beta       Endpoint          `json:"beta"`
+	Mode       Mode              `json:"mode"`
 	Paused     bool              `json:"paused"`
 	// Manual means the session synchronizes only when it is flushed: both
 	// endpoints are in Mutagen's no-watch mode.

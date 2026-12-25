@@ -10,15 +10,20 @@ Mutagen is a capable sync engine with a CLI built for session lifecycle. Three k
 
 ## Goals
 
-- Cover the gaps above. Do not re-implement what `mutagen sync` already does.
+- Cover the gaps above.
+- Set up and control syncs, from templates where they help. This started as a non-goal, but a template is of no use without a way to apply it.
 - Serve people and agents equally: every capability is available from the CLI with machine-readable output, and the UI is a second front end on the same core.
 - Keep the logic testable against a real Mutagen daemon.
 
 ## Non-goals
 
 - Replacing Mutagen or its daemon.
-- Wrapping existing Mutagen commands under new names.
 - Sync engines other than Mutagen.
+
+## Terms
+
+- A **session** is Mutagen's: one folder or file, kept the same in two places.
+- A **sync** is what a user sets up. It has one or more sessions, for example a folder, and a subfolder of it that goes in one direction only. The sessions of a sync share a Mutagen label, `mutascope.sync`. A session without it is a sync of its own.
 
 ## Users
 
