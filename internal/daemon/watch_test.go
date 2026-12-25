@@ -16,10 +16,12 @@ type scriptedLister struct {
 	failAfter       error
 	onWait          func()
 	previousIndexes []uint64
+	calls           []time.Time
 }
 
 func (l *scriptedLister) List(ctx context.Context, _ Query, previousIndex uint64) (Snapshot, error) {
 	l.previousIndexes = append(l.previousIndexes, previousIndex)
+	l.calls = append(l.calls, time.Now())
 	if len(l.snapshots) > 0 {
 		next := l.snapshots[0]
 		l.snapshots = l.snapshots[1:]
@@ -124,9 +126,36 @@ func TestWatchSpacesHandleCalls(t *testing.T) {
 	}
 }
 
+// A snapshot is not held back for the interval: the next List call is made
+// once the interval has passed, so what is handled is the state at that time.
+func TestWatchHandlesTheLatestSnapshot(t *testing.T) {
+	const interval = 60 * time.Millisecond
+	endOfScript := errors.New("end of script")
+	lister := &scriptedLister{snapshots: []Snapshot{{Index: 1}, {Index: 2}}, failAfter: endOfScript}
+
+	var handled []time.Time
+	err := Watch(context.Background(), lister, Query{}, interval, func(Snapshot) error {
+		handled = append(handled, time.Now())
+		return nil
+	})
+
+	if !errors.Is(err, endOfScript) {
+		t.Errorf("Watch error = %v, want the end of the script", err)
+	}
+	if len(handled) != 2 {
+		t.Fatalf("handle was called %d times, want 2", len(handled))
+	}
+	if gap := lister.calls[1].Sub(handled[0]); gap < interval {
+		t.Errorf("List was called again %v after the first handle call, want at least %v", gap, interval)
+	}
+	if age := handled[1].Sub(lister.calls[1]); age >= interval/2 {
+		t.Errorf("the second snapshot was handled %v after List returned it, want at once", age)
+	}
+}
+
 func TestWatchStopsDuringInterval(t *testing.T) {
-	// The second snapshot is ready at once, so Watch is waiting out the
-	// interval, not in List, when the context ends.
+	// After the first snapshot, Watch waits out the interval before it calls
+	// List again. The context ends during that wait.
 	lister := &scriptedLister{snapshots: []Snapshot{{Index: 1}, {Index: 2}}}
 	ctx, cancel := context.WithCancel(context.Background())
 
