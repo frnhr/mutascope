@@ -48,18 +48,15 @@ One consequence: Mutascope does not use Mutagen's own validation of session data
 
 ## Talking to Mutagen
 
-Two candidate interfaces (see [open questions](05-open-questions.md)):
+Mutascope uses the daemon's gRPC API over its local socket, with the Go client that ships with Mutagen. `List` can wait for a state change instead of polling. The `mutagen` CLI with `--template` output was the alternative: stable and documented, but polling only.
 
-- The daemon's gRPC API over its local socket. First choice: the Go client ships with Mutagen, and `List` can wait for a state change instead of polling. Its stability across Mutagen versions is not yet confirmed.
-- The `mutagen` CLI with `--template` output. Stable and documented, but polling only.
-
-The daemon client hides the choice from the rest of the core.
+The daemon client hides this from the rest of the core.
 
 Mutascope never starts the daemon. It observes; starting is Mutagen's job.
 
 A daemon client is one connection and never reconnects by itself. When the daemon goes away, the caller connects again, which repeats the version check.
 
-The gRPC client requires the daemon to be the exact Mutagen version Mutascope was built against, and fails with both version numbers otherwise. Mutagen's own CLI applies the same rule.
+The gRPC client requires the daemon to be the exact Mutagen version Mutascope was built against, and fails with both version numbers otherwise. Mutagen's own CLI applies the same rule. So each Mutagen release, patch releases included, needs a Mutascope release before Mutascope works with it.
 
 ## State
 
