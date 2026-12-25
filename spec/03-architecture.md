@@ -62,6 +62,12 @@ The gRPC client requires the daemon to be the exact Mutagen version Mutascope wa
 
 The watcher's history is the only state Mutascope owns. Everything else is read from Mutagen on demand. Mutascope never becomes a second source of truth for sessions.
 
+## Servers
+
+The user's SSH configuration is the only list of servers. Mutagen connects with the system's `ssh`, so a list of our own could only disagree with it.
+
+A session can name its server by address. `ssh -G` says where a name leads to, and a server goes by the first name that leads to the same machine. Jump hosts count: the same private address behind another one is another machine.
+
 ## Testing
 
 - Analyzer and ignore engine: unit tests on fixture folders.
