@@ -66,16 +66,19 @@ type Endpoint struct {
 
 // Session is one synchronization session and its current condition.
 type Session struct {
-	Identifier       string            `json:"identifier"`
-	Name             string            `json:"name,omitempty"`
-	Labels           map[string]string `json:"labels,omitempty"`
-	Alpha            Endpoint          `json:"alpha"`
-	Beta             Endpoint          `json:"beta"`
-	Paused           bool              `json:"paused"`
-	Status           Status            `json:"status"`
-	LastError        string            `json:"lastError,omitempty"`
-	SuccessfulCycles uint64            `json:"successfulCycles"`
-	Conflicts        uint64            `json:"conflicts"`
+	Identifier string            `json:"identifier"`
+	Name       string            `json:"name,omitempty"`
+	Labels     map[string]string `json:"labels,omitempty"`
+	Alpha      Endpoint          `json:"alpha"`
+	Beta       Endpoint          `json:"beta"`
+	Paused     bool              `json:"paused"`
+	// Manual means the session synchronizes only when it is flushed: both
+	// endpoints are in Mutagen's no-watch mode.
+	Manual           bool   `json:"manual"`
+	Status           Status `json:"status"`
+	LastError        string `json:"lastError,omitempty"`
+	SuccessfulCycles uint64 `json:"successfulCycles"`
+	Conflicts        uint64 `json:"conflicts"`
 }
 
 // Problems is the number of scan and transition problems on both endpoints.

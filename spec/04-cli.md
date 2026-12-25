@@ -43,6 +43,8 @@ A session that reconnects after a failure is a `problem`. Its detail shows both 
 
 Mutagen does not report why a first connection fails. A session whose endpoint is unreachable when the daemon starts therefore stays `connecting`, not `problem`. Session diagnosis will flag a session that stays there too long.
 
+A session in Mutagen's no-watch mode on both endpoints synchronizes only when flushed, not even once on its own. Between flushes it is `idle`, with the detail `manual sync`.
+
 ## Exit codes
 
 | Code | Meaning |

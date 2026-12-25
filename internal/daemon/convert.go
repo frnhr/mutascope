@@ -63,6 +63,7 @@ func convert(state *synchronization.State) session.Session {
 		Alpha:            convertEndpoint(state.AlphaState),
 		Beta:             convertEndpoint(state.BetaState),
 		Paused:           state.Session.Paused,
+		Manual:           manual(state.Session),
 		Status:           session.Status(statusText),
 		LastError:        state.LastError,
 		SuccessfulCycles: state.SuccessfulCycles,
@@ -72,6 +73,20 @@ func convert(state *synchronization.State) session.Session {
 	result.Alpha.URL = state.Session.Alpha.Format("")
 	result.Beta.URL = state.Session.Beta.Format("")
 	return result
+}
+
+// manual reports whether both endpoints are in no-watch mode. Mutagen then
+// synchronizes only on a flush, not even once when the session starts.
+func manual(source *synchronization.Session) bool {
+	noWatch := func(endpoint *synchronization.Configuration) bool {
+		// The endpoint's own setting wins over the session's.
+		mode := endpoint.GetWatchMode()
+		if mode.IsDefault() {
+			mode = source.GetConfiguration().GetWatchMode()
+		}
+		return mode == synchronization.WatchMode_WatchModeNoWatch
+	}
+	return noWatch(source.ConfigurationAlpha) && noWatch(source.ConfigurationBeta)
 }
 
 func convertEndpoint(state *synchronization.EndpointState) session.Endpoint {

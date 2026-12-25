@@ -67,7 +67,7 @@ func TestSummarize(t *testing.T) {
 }
 
 func TestSessionJSONIncludesState(t *testing.T) {
-	encoded, err := json.Marshal(Session{Identifier: "sync_1", Status: StatusWatching, Conflicts: 2})
+	encoded, err := json.Marshal(Session{Identifier: "sync_1", Status: StatusWatching, Conflicts: 2, Manual: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,6 +77,9 @@ func TestSessionJSONIncludesState(t *testing.T) {
 	}
 	if decoded["state"] != "problem" {
 		t.Errorf("state = %v, want %q", decoded["state"], "problem")
+	}
+	if decoded["manual"] != true {
+		t.Errorf("manual = %v, want true", decoded["manual"])
 	}
 	if decoded["identifier"] != "sync_1" {
 		t.Errorf("identifier = %v, want %q", decoded["identifier"], "sync_1")
