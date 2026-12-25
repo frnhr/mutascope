@@ -43,6 +43,12 @@ go build ./cmd/mutascope
 
 The linter is [golangci-lint](https://golangci-lint.run) 2.16.
 
+The integration test runs its own Mutagen daemon, apart from yours. It needs `mutagen` 0.18.1 on `PATH`:
+
+```
+go test -tags integration ./internal/daemon
+```
+
 ## Licence
 
 [MIT](LICENSE).
