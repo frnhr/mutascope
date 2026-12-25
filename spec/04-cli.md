@@ -43,7 +43,7 @@ The first matching row wins.
 
 A session that reconnects after a failure is `connecting`. Mutagen keeps the error of the failure while it reconnects, and the detail shows it: `connecting-beta; last error: ...`. A lost connection spends its time there.
 
-Between attempts, Mutagen waits disconnected, with the error. That is a `problem`: a synchronization that keeps failing, for example over its entry limit, spends almost all its time there.
+Between attempts, Mutagen waits disconnected, with the error. That is a `problem`: a synchronization that keeps failing, for example over its entry limit, spends almost all its time there. A connection lost again within 15 seconds of the previous failure also waits there, so it is a `problem` for those 15 seconds.
 
 A session whose endpoint is unreachable from the start is `connecting`: Mutagen does not report why a first connection fails. Session diagnosis will flag a session that stays `connecting` too long.
 
