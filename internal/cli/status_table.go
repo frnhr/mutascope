@@ -16,8 +16,14 @@ func writeStatusTable(writer io.Writer, report session.Report) error {
 	return err
 }
 
-// statusTable formats the status table. Without endpoints, it leaves out the
-// ALPHA and BETA columns.
+// narrowSessionWidth is the widest SESSION cell of a table without endpoints,
+// in terminal cells. The identifier of an unnamed session is 48 characters
+// long, which would push DETAIL off a narrow screen.
+const narrowSessionWidth = 20
+
+// statusTable formats the status table. Without endpoints, for a narrow
+// screen, it leaves out the ALPHA and BETA columns and cuts long session
+// names to narrowSessionWidth.
 //
 // Names, URLs and error messages come from outside Mutascope, so every cell
 // goes through printable.
@@ -32,7 +38,11 @@ func statusTable(report session.Report, withEndpoints bool) string {
 	}
 	rows := [][]string{header}
 	for _, item := range report.Sessions {
-		row := []string{string(item.State()), session.Printable(item.Label())}
+		label := session.Printable(item.Label())
+		if !withEndpoints {
+			label = runewidth.Truncate(label, narrowSessionWidth, "…")
+		}
+		row := []string{string(item.State()), label}
 		if withEndpoints {
 			row = append(row, session.Printable(item.Alpha.URL), session.Printable(item.Beta.URL))
 		}

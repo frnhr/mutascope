@@ -233,6 +233,22 @@ func TestLiveViewLeavesOutEndpointsWhenNarrow(t *testing.T) {
 	}
 }
 
+// An unnamed session's long identifier is cut in a narrow table, so that it
+// does not push DETAIL off the screen.
+func TestLiveViewCutsLongSessionNamesWhenNarrow(t *testing.T) {
+	unnamed := stagingSession
+	unnamed.Identifier = "sync_" + strings.Repeat("x", 43)
+	terminal := &screen{width: 60, height: 24}
+	view := &liveView{writer: terminal, size: terminal.size}
+	if err := view.show(session.NewReport([]session.Session{unnamed})); err != nil {
+		t.Fatal(err)
+	}
+	want := "syncing  sync_xxxxxxxxxxxxxx…  staging-beta 7/20 files"
+	if !strings.Contains(terminal.String(), want+clearToLineEnd) {
+		t.Errorf("frame = %q, want the row %q", terminal.String(), want)
+	}
+}
+
 // Nothing is drawn, and the screen is not cleared, before the first report.
 func TestLiveViewStartsOnFirstShow(t *testing.T) {
 	terminal := &screen{width: 80, height: 24}
