@@ -82,11 +82,14 @@ type Endpoint struct {
 	// Protocol, User, Host, Port and Path are the parts of URL. Only Protocol
 	// and Path are set for a folder on this computer. Host is a container for
 	// ProtocolDocker. Port is zero if the URL has none.
-	Protocol           Protocol `json:"protocol"`
-	User               string   `json:"user,omitempty"`
-	Host               string   `json:"host,omitempty"`
-	Port               uint32   `json:"port,omitempty"`
-	Path               string   `json:"path"`
+	Protocol Protocol `json:"protocol"`
+	User     string   `json:"user,omitempty"`
+	Host     string   `json:"host,omitempty"`
+	Port     uint32   `json:"port,omitempty"`
+	Path     string   `json:"path"`
+	// Docker is the Docker daemon of a container: its context or its host. It
+	// is empty for the default one.
+	Docker             string   `json:"docker,omitempty"`
 	Connected          bool     `json:"connected"`
 	Scanned            bool     `json:"scanned"`
 	Directories        uint64   `json:"directories"`

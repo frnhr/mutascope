@@ -1,8 +1,10 @@
 package daemon
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/mutagen-io/mutagen/pkg/identifier"
 	"github.com/mutagen-io/mutagen/pkg/synchronization"
@@ -100,6 +102,23 @@ func manual(source *synchronization.Session) bool {
 	return noWatch(source.ConfigurationAlpha) && noWatch(source.ConfigurationBeta)
 }
 
+// dockerDaemon is the context or host of a Docker URL. Docker prefers its flags
+// to its environment, and a host in the environment to a context.
+func dockerDaemon(location *url.URL) string {
+	flags, environment := location.Parameters, location.Environment
+	if flags["context"] == "" {
+		if host := cmp.Or(flags["host"], environment["DOCKER_HOST"]); host != "" {
+			return host
+		}
+	}
+	context := cmp.Or(flags["context"], environment["DOCKER_CONTEXT"])
+	// Another configuration has contexts of its own.
+	if configuration := cmp.Or(flags["config"], environment["DOCKER_CONFIG"]); configuration != "" {
+		return strings.TrimSpace(context + " in " + configuration)
+	}
+	return context
+}
+
 func convertEndpoint(location *url.URL, state *synchronization.EndpointState) session.Endpoint {
 	// MarshalText cannot fail: it maps unknown protocols to "unknown".
 	protocol, _ := location.Protocol.MarshalText()
@@ -111,6 +130,7 @@ func convertEndpoint(location *url.URL, state *synchronization.EndpointState) se
 		Host:               location.Host,
 		Port:               location.Port,
 		Path:               location.Path,
+		Docker:             dockerDaemon(location),
 		Connected:          state.Connected,
 		Scanned:            state.Scanned,
 		Directories:        state.Directories,

@@ -235,6 +235,33 @@ func TestConvertMode(t *testing.T) {
 	}
 }
 
+func TestConvertDockerDaemon(t *testing.T) {
+	cases := []struct {
+		environment, parameters map[string]string
+		want                    string
+	}{
+		{nil, nil, ""},
+		{map[string]string{"DOCKER_CONTEXT": "production", "DOCKER_TLS_VERIFY": "1"}, nil, "production"},
+		{map[string]string{"DOCKER_CONTEXT": "production", "DOCKER_HOST": "tcp://example.com"}, nil, "tcp://example.com"},
+		{map[string]string{"DOCKER_HOST": "tcp://example.com"}, map[string]string{"context": "staging"}, "staging"},
+		{map[string]string{"DOCKER_CONFIG": "/work/docker"}, map[string]string{"context": "staging"}, "staging in /work/docker"},
+		{map[string]string{"DOCKER_CONFIG": "/work/docker"}, map[string]string{"host": "tcp://example.com"}, "tcp://example.com"},
+	}
+	for _, testCase := range cases {
+		state := validState(t)
+		state.Session.Beta = &url.URL{
+			Kind: url.Kind_Synchronization, Protocol: url.Protocol_Docker, Host: "database", Path: "/data",
+			Environment: testCase.environment, Parameters: testCase.parameters,
+		}
+		if err := validate(state); err != nil {
+			t.Fatal(err)
+		}
+		if got := convert(state).Beta.Docker; got != testCase.want {
+			t.Errorf("Docker = %q, want %q", got, testCase.want)
+		}
+	}
+}
+
 // Mutagen must accept the label that groups sessions.
 func TestSyncLabelIsValid(t *testing.T) {
 	if err := selection.EnsureLabelKeyValid(session.SyncLabel); err != nil {
