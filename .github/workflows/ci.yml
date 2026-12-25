@@ -63,7 +63,7 @@ jobs:
           # Not every runner has sha256sum.
           checksum="sha256sum"
           command -v sha256sum >/dev/null || checksum="shasum -a 256"
-          grep " $archive\$" SHA256SUMS | $checksum --check
+          grep " $archive\$" SHA256SUMS | $checksum --check -
           tar -xzf "$archive"
           echo "$RUNNER_TEMP/mutagen" >> "$GITHUB_PATH"
       - run: go test -race -tags integration -run TestRealDaemon ./internal/daemon
