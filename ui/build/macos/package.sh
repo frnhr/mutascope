@@ -16,12 +16,15 @@ output=$(cd "$output" && pwd)
 work=$(mktemp -d "$output/.mutascope.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 app=$work/Mutascope.app
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
+version=$(git -C "$source" describe --tags --always --dirty)
 
 go -C "$source/../.." build -tags production -trimpath -ldflags="-s -w" -o "$app/Contents/MacOS/Mutascope" .
+CGO_ENABLED=0 go -C "$source/../../.." build -trimpath \
+  -ldflags="-s -w -X github.com/frnhr/mutascope/internal/cli.version=$version" \
+  -o "$app/Contents/Helpers/mutascope" ./cmd/mutascope
 
 cp "$source/Info.plist" "$app/Contents/Info.plist"
-version=$(git -C "$source" describe --tags --always --dirty)
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 
 iconset=$work/Mutascope.iconset
@@ -38,6 +41,7 @@ iconutil -c icns -o "$app/Contents/Resources/Mutascope.icns" "$iconset"
 
 # Signed without an identity. That is enough on this Mac, but macOS blocks a
 # downloaded copy.
+codesign --sign - --identifier io.github.frnhr.mutascope.cli "$app/Contents/Helpers/mutascope"
 codesign --sign - "$app"
 
 rm -rf "$output/Mutascope.app"

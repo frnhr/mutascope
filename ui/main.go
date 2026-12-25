@@ -108,14 +108,7 @@ func main() {
 		},
 	})
 	if runtime.GOOS == "darwin" {
-		// macOS shows one menu bar for the application, and takes shortcuts
-		// such as copy and quit from it.
-		menu := app.NewMenu()
-		menu.AddRole(application.AppMenu)
-		menu.AddRole(application.FileMenu)
-		menu.AddRole(application.EditMenu)
-		menu.AddRole(application.WindowMenu)
-		app.Menu.Set(menu)
+		setMacMenu(app, logger)
 	}
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{

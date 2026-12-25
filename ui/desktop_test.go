@@ -53,6 +53,19 @@ func TestDesktop(t *testing.T) {
 	app.waitFor(`msg="page drawn" view="/dropdown.html docs=1 conflict shop= notes="`)
 	app.waitFor(`msg="page drawn" view="/ docs=1 conflict shop=idle notes=paused"`)
 
+	if runtime.GOOS == "darwin" {
+		app.waitFor("installed=false")
+		contents := filepath.Dir(filepath.Dir(binary))
+		version, err := exec.CommandContext(ctx, "plutil", "-extract", "CFBundleShortVersionString", "raw", filepath.Join(contents, "Info.plist")).Output()
+		if err != nil {
+			t.Errorf("unable to read the version of the application: %v", err)
+		}
+		output, err := exec.CommandContext(ctx, filepath.Join(contents, "Helpers", "mutascope"), "version").CombinedOutput()
+		if want := "mutascope " + strings.TrimSpace(string(version)) + " "; err != nil || !strings.HasPrefix(string(output), want) {
+			t.Errorf("the CLI in the application: %v\n%s\nwant %q", err, output, want)
+		}
+	}
+
 	// A second start shows the window of the first and ends.
 	second, stop := context.WithTimeout(ctx, 30*time.Second)
 	defer stop()
