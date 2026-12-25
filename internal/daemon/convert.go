@@ -4,10 +4,13 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mutagen-io/mutagen/pkg/identifier"
 	"github.com/mutagen-io/mutagen/pkg/synchronization"
+	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
+	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
 	"github.com/mutagen-io/mutagen/pkg/url"
 
 	"github.com/frnhr/mutascope/internal/session"
@@ -74,6 +77,11 @@ func convert(state *synchronization.State) session.Session {
 		LastError:        state.LastError,
 		SuccessfulCycles: state.SuccessfulCycles,
 		Conflicts:        uint64(len(state.Conflicts)) + state.ExcludedConflicts,
+		NamedConflicts:   convertConflicts(state.Conflicts),
+		Ignores:          slices.Concat(state.Session.GetConfiguration().GetDefaultIgnores(), state.Session.GetConfiguration().GetIgnores()),
+		IgnoreSyntax:     ignoreSyntax(state.Session),
+		IgnoreVCS:        ignoreVCS(state.Session),
+		Created:          state.Session.GetCreationTime().AsTime(),
 	}
 }
 
@@ -86,6 +94,73 @@ func mode(source *synchronization.Session) session.Mode {
 	// MarshalText cannot fail: it maps unknown modes to "unknown".
 	text, _ := mode.MarshalText()
 	return session.Mode(text)
+}
+
+func convertConflicts(conflicts []*core.Conflict) []session.Conflict {
+	var result []session.Conflict
+	for _, conflict := range conflicts {
+		result = append(result, session.Conflict{
+			Path:  conflict.GetRoot(),
+			Alpha: convertChanges(conflict.GetAlphaChanges()),
+			Beta:  convertChanges(conflict.GetBetaChanges()),
+		})
+	}
+	return result
+}
+
+func convertChanges(changes []*core.Change) []session.Change {
+	result := make([]session.Change, len(changes))
+	for index, change := range changes {
+		result[index] = session.Change{Path: change.GetPath(), Kind: changeKind(change.GetOld(), change.GetNew())}
+	}
+	return result
+}
+
+// changeKind says what happened between two states of a path. For a side that
+// did not change, Mutagen reports a change between equal states.
+func changeKind(before, after *core.Entry) session.ChangeKind {
+	switch after.GetKind() {
+	case core.EntryKind_Untracked:
+		return session.ChangeUnsynced
+	case core.EntryKind_Problematic:
+		return session.ChangeUnreadable
+	}
+	switch {
+	case before == nil && after == nil:
+		return session.ChangeAbsent
+	case before == nil:
+		return session.ChangeCreated
+	case after == nil:
+		return session.ChangeDeleted
+	case !before.Equal(after, false):
+		return session.ChangeChanged
+	case before.Kind == core.EntryKind_Directory:
+		// The daemon leaves out the contents.
+		return session.ChangeUnknown
+	default:
+		return session.ChangeUnchanged
+	}
+}
+
+// ignoreVCS reports whether Mutagen ignores the folders of version control
+// systems.
+func ignoreVCS(source *synchronization.Session) bool {
+	mode := source.GetConfiguration().GetIgnoreVCSMode()
+	if mode.IsDefault() {
+		mode = source.Version.DefaultIgnoreVCSMode()
+	}
+	return mode == ignore.IgnoreVCSMode_IgnoreVCSModeIgnore
+}
+
+// ignoreSyntax is the syntax of a session's ignore rules.
+func ignoreSyntax(source *synchronization.Session) string {
+	syntax := source.GetConfiguration().GetIgnoreSyntax()
+	if syntax.IsDefault() {
+		syntax = source.Version.DefaultIgnoreSyntax()
+	}
+	// MarshalText cannot fail: it maps unknown syntaxes to "unknown".
+	text, _ := syntax.MarshalText()
+	return string(text)
 }
 
 // manual reports whether both endpoints are in no-watch mode. Mutagen then
@@ -139,6 +214,9 @@ func convertEndpoint(location *url.URL, state *synchronization.EndpointState) se
 		TotalFileSize:      state.TotalFileSize,
 		ScanProblems:       uint64(len(state.ScanProblems)) + state.ExcludedScanProblems,
 		TransitionProblems: uint64(len(state.TransitionProblems)) + state.ExcludedTransitionProblems,
+	}
+	for _, problem := range slices.Concat(state.ScanProblems, state.TransitionProblems) {
+		endpoint.NamedProblems = append(endpoint.NamedProblems, session.Problem{Path: problem.GetPath(), Error: problem.GetError()})
 	}
 	if progress := state.StagingProgress; progress != nil {
 		endpoint.Staging = &session.Staging{

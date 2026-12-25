@@ -42,8 +42,12 @@ const (
 	eventReady  = "ready"  // From a page: it is loaded and wants the view.
 	eventDrawn  = "drawn"  // From a page: it has drawn a view.
 	eventFailed = "failed" // From a page: it could not draw a view.
-	eventOpen   = "open"   // From the dropdown or a second start: show the window.
+	eventOpen   = "open"   // From the dropdown or a second start: show the window, and the sync with the given ID if there is one.
+	eventShow   = "show"   // To the window: show the sync with the given ID.
 )
+
+// mainPage is the page of the window.
+const mainPage = "/"
 
 // applicationID identifies the application to the operating system.
 const applicationID = "io.github.frnhr.mutascope"
@@ -107,7 +111,7 @@ func main() {
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      "main",
 		Title:     "Mutascope",
-		URL:       "/",
+		URL:       mainPage,
 		Width:     900,
 		Height:    600,
 		MinWidth:  640,
@@ -156,9 +160,13 @@ func main() {
 		event.Cancel()
 		dropdown.Hide()
 	})
-	app.Event.On(eventOpen, func(*application.CustomEvent) {
+	navigation := &navigation{show: func(id string) { app.Event.Emit(eventShow, id) }}
+	app.Event.On(eventOpen, func(event *application.CustomEvent) {
 		dropdown.Hide()
 		showWindow()
+		if id, _ := event.Data.(string); id != "" {
+			navigation.open(id)
+		}
 	})
 
 	menu := app.NewMenu()
@@ -189,6 +197,9 @@ func main() {
 	app.Event.On(eventReady, func(event *application.CustomEvent) {
 		logger.Debug("page ready", "page", event.Data)
 		presenter.replay()
+		if event.Data == mainPage {
+			navigation.ready()
+		}
 	})
 	dropdown.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) {
 		presenter.replay()

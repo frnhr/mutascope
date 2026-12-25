@@ -22,6 +22,25 @@ function placeText(place, known = null) {
   return place.local || place.serverId === known ? place.path : `${place.server}:${place.path}`;
 }
 
+// arrowHeads are the ends of the line that stands for a session, which is
+// length wide.
+function arrowHeads(session, length, middle) {
+  const head = (from, to) => `M${from} ${middle - 3.5}L${to} ${middle}L${from} ${middle + 3.5}`;
+  return head(length - 4.5, length - 1) + (session.oneWay ? "" : head(4.5, 1));
+}
+
+// sizeText writes a number of bytes in the unit that fits.
+function sizeText(bytes) {
+  const units = ["bytes", "kB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (bytes >= 999.5 && unit < units.length - 1) {
+    bytes /= 1000;
+    unit++;
+  }
+  const digits = unit > 0 && bytes < 9.95 ? 1 : 0;
+  return `${bytes.toLocaleString("en", { maximumFractionDigits: digits })} ${units[unit]}`;
+}
+
 // updateList shows items in a list. An item that is there already, by its
 // data-key, is changed in place instead of replaced. Views can arrive several
 // times a second, and replacing a button that is being pressed would swallow
@@ -93,9 +112,11 @@ let emit = () => {};
 // connect draws every view that the Go side sends. The JSON form of a view is
 // defined in view.go.
 //
+// handlers are functions for other events from the Go side, by event name.
+//
 // draw must build everything first and show it last, so that a failure cannot
 // leave half of an old view on the screen.
-async function connect(draw) {
+async function connect(draw, handlers = {}) {
   // For looking at the design in a browser: open the page with ?preview
   if (new URLSearchParams(location.search).has("preview")) {
     draw(sample);
@@ -123,6 +144,9 @@ async function connect(draw) {
         emit("failed", String(error));
       }
     });
+    for (const [name, handle] of Object.entries(handlers)) {
+      wails.Events.On(name, (event) => handle(event.data));
+    }
     await wails.Events.Emit("ready", location.pathname);
   } catch (error) {
     // Asking for the view can fail after a view has arrived anyway. A view

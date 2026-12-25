@@ -13,6 +13,7 @@ import (
 	"github.com/mutagen-io/mutagen/pkg/synchronization"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/compression"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
+	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
 	"github.com/mutagen-io/mutagen/pkg/url"
 
@@ -122,7 +123,15 @@ func TestConvert(t *testing.T) {
 	state.Status = synchronization.Status_StagingBeta
 	state.LastError = "something failed"
 	state.SuccessfulCycles = 12
-	state.Conflicts = []*core.Conflict{{}, {}}
+	state.Session.Configuration.DefaultIgnores = []string{".DS_Store"}
+	state.Session.Configuration.Ignores = []string{"node_modules", "!keep"}
+	state.Session.Configuration.IgnoreVCSMode = ignore.IgnoreVCSMode_IgnoreVCSModeIgnore
+	file := &core.Entry{Kind: core.EntryKind_File, Digest: []byte{1}}
+	state.Conflicts = []*core.Conflict{{
+		Root:         "media",
+		AlphaChanges: []*core.Change{{Path: "media", Old: file}},
+		BetaChanges:  []*core.Change{{Path: "media/a", New: file}, {Path: "media/b", Old: file}},
+	}}
 	state.ExcludedConflicts = 3
 	state.AlphaState = &synchronization.EndpointState{
 		Connected:            true,
@@ -161,6 +170,7 @@ func TestConvert(t *testing.T) {
 			SymbolicLinks: 2,
 			TotalFileSize: 4096,
 			ScanProblems:  6,
+			NamedProblems: []session.Problem{{Path: "a", Error: "unreadable"}},
 		},
 		Beta: session.Endpoint{
 			URL:                "dev@example.com:/srv/web",
@@ -170,6 +180,7 @@ func TestConvert(t *testing.T) {
 			Path:               "/srv/web",
 			Connected:          true,
 			TransitionProblems: 3,
+			NamedProblems:      []session.Problem{{Path: "b", Error: "denied"}, {Path: "c", Error: "denied"}},
 			Staging: &session.Staging{
 				Path:          "assets/logo.png",
 				ReceivedFiles: 7,
@@ -181,7 +192,16 @@ func TestConvert(t *testing.T) {
 		Status:           session.StatusStagingBeta,
 		LastError:        "something failed",
 		SuccessfulCycles: 12,
-		Conflicts:        5,
+		Conflicts:        4,
+		NamedConflicts: []session.Conflict{{
+			Path:  "media",
+			Alpha: []session.Change{{Path: "media", Kind: session.ChangeDeleted}},
+			Beta:  []session.Change{{Path: "media/a", Kind: session.ChangeCreated}, {Path: "media/b", Kind: session.ChangeDeleted}},
+		}},
+		Ignores:      []string{".DS_Store", "node_modules", "!keep"},
+		IgnoreSyntax: "mutagen",
+		IgnoreVCS:    true,
+		Created:      state.Session.CreationTime.AsTime(),
 	}
 	if got := convert(state); !reflect.DeepEqual(got, want) {
 		t.Errorf("convert() =\n%+v\nwant\n%+v", got, want)
@@ -212,6 +232,33 @@ func TestConvertManual(t *testing.T) {
 				t.Errorf("Manual = %v, want %v", got, testCase.want)
 			}
 		})
+	}
+}
+
+func TestChangeKind(t *testing.T) {
+	one := &core.Entry{Kind: core.EntryKind_File, Digest: []byte{1}}
+	same := &core.Entry{Kind: core.EntryKind_File, Digest: []byte{1}}
+	other := &core.Entry{Kind: core.EntryKind_File, Digest: []byte{2}}
+	folder := &core.Entry{Kind: core.EntryKind_Directory}
+	cases := []struct {
+		before, after *core.Entry
+		want          session.ChangeKind
+	}{
+		{nil, one, session.ChangeCreated},
+		{one, nil, session.ChangeDeleted},
+		{one, other, session.ChangeChanged},
+		{folder, one, session.ChangeChanged},
+		{one, same, session.ChangeUnchanged},
+		{folder, &core.Entry{Kind: core.EntryKind_Directory}, session.ChangeUnknown},
+		{nil, nil, session.ChangeAbsent},
+		{nil, &core.Entry{Kind: core.EntryKind_Untracked}, session.ChangeUnsynced},
+		{one, &core.Entry{Kind: core.EntryKind_Untracked}, session.ChangeUnsynced},
+		{nil, &core.Entry{Kind: core.EntryKind_Problematic, Problem: "denied"}, session.ChangeUnreadable},
+	}
+	for _, testCase := range cases {
+		if got := changeKind(testCase.before, testCase.after); got != testCase.want {
+			t.Errorf("changeKind(%v, %v) = %q, want %q", testCase.before, testCase.after, got, testCase.want)
+		}
 	}
 }
 

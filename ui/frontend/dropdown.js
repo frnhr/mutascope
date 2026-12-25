@@ -21,7 +21,7 @@ function draw(view) {
     const button = item.firstElementChild;
     item.dataset.key = sync.id;
     button.dataset.state = sync.state;
-    button.addEventListener("click", () => emit("open"));
+    button.addEventListener("click", () => emit("open", sync.id));
     button.querySelector(".name").textContent = sync.name;
     button.querySelector(".state").textContent = sync.state;
     const [first] = sync.sessions;

@@ -20,10 +20,12 @@
 
   <main>
     <header>
+      <button id="back" hidden></button>
       <h1 id="title"></h1>
       <p id="address"></p>
     </header>
     <ul id="syncs"></ul>
+    <div id="sync-page"></div>
     <p id="message" hidden></p>
   </main>
 
@@ -38,24 +40,58 @@
   </template>
 
   <template id="sync">
-    <li class="sync">
-      <span class="mark" aria-hidden="true"></span>
-      <span class="name"></span>
-      <span class="detail"></span>
-      <ul class="links"></ul>
+    <li>
+      <button class="sync">
+        <span class="mark" aria-hidden="true"></span>
+        <span class="name"></span>
+        <span class="detail"></span>
+        <span class="links"></span>
+      </button>
     </li>
   </template>
 
   <template id="link">
-    <li class="link">
+    <span class="link">
       <span class="path"></span>
       <svg viewBox="0 0 40 9" role="img"><path></path></svg>
       <span class="path"></span>
-    </li>
+    </span>
+  </template>
+
+  <template id="session">
+    <section class="session">
+      <h2></h2>
+      <div class="places">
+        <div class="place alpha"><strong></strong><span class="path"></span><span class="contents"></span></div>
+        <div class="scope">
+          <svg viewBox="0 0 190 64" role="img">
+            <path class="wire"></path>
+            <!-- The mark of favicon.svg. -->
+            <g transform="translate(95 32) scale(0.105) translate(-512 -512)">
+              <path class="ring" d="M732.0 426.6A236 236 0 0 1 426.6 732.0M292.0 597.4A236 236 0 0 1 597.4 292.0"></path>
+              <circle cx="512" cy="512" r="100"></circle>
+            </g>
+          </svg>
+          <span class="state"></span>
+          <span class="activity"></span>
+        </div>
+        <div class="place beta"><strong></strong><span class="path"></span><span class="contents"></span></div>
+      </div>
+      <div class="error"><h3>Last error</h3><p></p></div>
+      <div class="conflicts"><h3>Conflicts</h3><ul></ul></div>
+      <div class="problems"><h3>Problems</h3><ul></ul></div>
+      <div class="ignored"><h3>Ignored</h3><ul></ul></div>
+      <p class="facts"></p>
+    </section>
+  </template>
+
+  <template id="finding">
+    <li><span class="name"></span><span class="text"></span></li>
   </template>
 
   <script src="common.js"></script>
   <script src="sample.js"></script>
+  <script src="sync-page.js"></script>
   <script src="window.js"></script>
 </body>
 </html>
