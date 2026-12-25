@@ -45,6 +45,8 @@ go build ./cmd/mutascope
 
 The linter is [golangci-lint](https://golangci-lint.run) 2.16.
 
+`scripts/check.sh` runs all checks at once, for both modules. With `--desktop` it runs the application too.
+
 The integration test runs its own Mutagen daemon, apart from yours. It needs `mutagen` 0.18.1 on `PATH`:
 
 ```
