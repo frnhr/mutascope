@@ -117,8 +117,8 @@ func TestStatusWithoutProblemsExitsOK(t *testing.T) {
 	}
 }
 
-// A session that reconnects after a failure is connecting, which is not a
-// finding, and its detail keeps the error.
+// A session that reconnects after a failure is a finding, and its detail says
+// both that it is connecting and what failed.
 func TestStatusOfReconnectingSession(t *testing.T) {
 	reconnecting := session.Session{
 		Name:      "far",
@@ -129,11 +129,11 @@ func TestStatusOfReconnectingSession(t *testing.T) {
 	}
 	source := &stubSource{sessions: []session.Session{reconnecting}}
 	code, stdout, _ := executeWith(t, source.connect, "status")
-	if code != ExitOK {
-		t.Errorf("exit code = %d, want %d", code, ExitOK)
+	if code != ExitFindings {
+		t.Errorf("exit code = %d, want %d", code, ExitFindings)
 	}
-	if !strings.Contains(stdout, "connecting  far      /work/far  host:/srv/far  connecting-beta; last error: unable to connect to beta\n") {
-		t.Errorf("stdout = %q, want a connecting row with the last error", stdout)
+	if !strings.Contains(stdout, "problem  far      /work/far  host:/srv/far  connecting-beta; last error: unable to connect to beta\n") {
+		t.Errorf("stdout = %q, want a problem row that says it is connecting, and the last error", stdout)
 	}
 }
 
@@ -154,7 +154,7 @@ func TestStatusTableEscapesControlCharacters(t *testing.T) {
 		Name:      "web",
 		Alpha:     session.Endpoint{URL: "/work/a\tb\nproblem  fake  row"},
 		Beta:      session.Endpoint{URL: "host:/srv/\x1b[2Jweb"},
-		Status:    session.StatusWaitingForRescan,
+		Status:    session.StatusDisconnected,
 		LastError: "failed\r\x1b[31mred\u202e",
 	}
 	source := &stubSource{sessions: []session.Session{hostile}}

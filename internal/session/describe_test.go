@@ -34,8 +34,8 @@ func TestDetail(t *testing.T) {
 		},
 		{
 			"last error, first line only",
-			Session{Status: StatusWaitingForRescan, LastError: "alpha scan error\ntoo many files"},
-			"alpha scan error",
+			Session{Status: StatusDisconnected, LastError: "unable to connect to beta\nssh: timed out"},
+			"unable to connect to beta",
 		},
 		{"halted", Session{Status: StatusHaltedOnRootDeletion}, "halted-on-root-deletion"},
 		{

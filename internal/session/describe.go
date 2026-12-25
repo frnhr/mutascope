@@ -20,9 +20,6 @@ func (s Session) Detail() string {
 	case StateProblem:
 		return s.problemDetail()
 	case StateConnecting:
-		if s.LastError != "" {
-			return fmt.Sprintf("%s; last error: %s", s.Status, firstLine(s.LastError))
-		}
 		return string(s.Status)
 	case StateSyncing:
 		return s.syncingDetail()
@@ -33,11 +30,15 @@ func (s Session) Detail() string {
 
 func (s Session) problemDetail() string {
 	var parts []string
-	if s.halted() {
+	if s.halted() || s.connecting() {
 		parts = append(parts, string(s.Status))
 	}
 	if s.LastError != "" {
-		parts = append(parts, firstLine(s.LastError))
+		firstLine, _, _ := strings.Cut(s.LastError, "\n")
+		if s.connecting() {
+			firstLine = "last error: " + firstLine
+		}
+		parts = append(parts, firstLine)
 	}
 	if s.Conflicts > 0 {
 		parts = append(parts, count(s.Conflicts, "conflict"))
@@ -84,11 +85,6 @@ func (s Summary) String() string {
 		return string(s.State)
 	}
 	return fmt.Sprintf("%s: %s", s.State, strings.Join(parts, ", "))
-}
-
-func firstLine(text string) string {
-	line, _, _ := strings.Cut(text, "\n")
-	return line
 }
 
 // count formats a number with a noun, adding "s" unless the number is 1.

@@ -87,27 +87,24 @@ func (s Session) State() State {
 	if s.Paused {
 		return StatePaused
 	}
-	if s.halted() || s.Conflicts > 0 || s.Problems() > 0 {
-		return StateProblem
-	}
-	// Mutagen keeps the error of a failed synchronization while it
-	// reconnects. The session is connecting, and Detail shows the error.
-	if s.Status == StatusConnectingAlpha || s.Status == StatusConnectingBeta {
-		return StateConnecting
-	}
-	// Disconnected with an error, Mutagen waits to try again after a failed
-	// synchronization. A synchronization that keeps failing spends almost
-	// all its time here; a lost connection spends it connecting.
-	if s.LastError != "" {
+	// Mutagen reconnects after every failed synchronization and keeps the
+	// error meanwhile, so an error counts here while connecting too. When a
+	// large session fails every time, that can be the only moment it shows.
+	if s.halted() || s.LastError != "" || s.Conflicts > 0 || s.Problems() > 0 {
 		return StateProblem
 	}
 	switch s.Status {
-	case StatusDisconnected:
+	case StatusDisconnected, StatusConnectingAlpha, StatusConnectingBeta:
 		return StateConnecting
 	case StatusWatching:
 		return StateIdle
 	}
 	return StateSyncing
+}
+
+// connecting reports whether Mutagen is connecting to an endpoint.
+func (s Session) connecting() bool {
+	return s.Status == StatusConnectingAlpha || s.Status == StatusConnectingBeta
 }
 
 func (s Session) halted() bool {

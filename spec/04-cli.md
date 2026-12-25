@@ -30,10 +30,8 @@ Each session has one state.
 | State | When |
 |---|---|
 | `paused` | Paused by the user |
-| `problem` | Halted, conflicts, or scan or transition problems |
-| `connecting` | Connecting |
-| `problem` | Last error set |
-| `connecting` | Disconnected |
+| `problem` | Halted, last error set, conflicts, or scan or transition problems |
+| `connecting` | Disconnected or connecting, with no error reported |
 | `idle` | Watching for changes |
 | `syncing` | Any other status, such as scanning, reconciling or staging |
 
@@ -41,11 +39,9 @@ The first matching row wins.
 
 `status` and `watch` reduce all sessions to one summary: the first of `problem`, `connecting`, `syncing` that any session is in, else `idle`. Paused sessions do not affect the summary.
 
-A session that reconnects after a failure is `connecting`. Mutagen keeps the error of the failure while it reconnects, and the detail shows it: `connecting-beta; last error: ...`. A lost connection spends its time there.
+A session that reconnects after a failure is a `problem`. Its detail shows both facts: `connecting-beta; last error: ...`. It is not `connecting`, because Mutagen reconnects after every failed synchronization, not only after a lost connection. When a large session fails every time, reconnecting can be the only moment that its error is visible.
 
-Between attempts, Mutagen waits disconnected, with the error. That is a `problem`: a synchronization that keeps failing, for example over its entry limit, spends almost all its time there. A connection lost again within 15 seconds of the previous failure also waits there, so it is a `problem` for those 15 seconds.
-
-A session whose endpoint is unreachable from the start is `connecting`: Mutagen does not report why a first connection fails. Session diagnosis will flag a session that stays `connecting` too long.
+Mutagen does not report why a first connection fails. A session whose endpoint is unreachable when the daemon starts therefore stays `connecting`, not `problem`. Session diagnosis will flag a session that stays there too long.
 
 ## Exit codes
 
