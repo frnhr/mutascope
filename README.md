@@ -12,7 +12,7 @@ Mutascope is an independent project. It is not affiliated with Mutagen or Docker
 
 Early development. See the [roadmap](spec/07-roadmap.md).
 
-Working today: `mutascope status`, `mutascope watch`, and a tray icon with a session list. They need a running Mutagen 0.18.1 daemon.
+Working today: `mutascope status`, `mutascope watch`, and a window and tray icon that show all syncs. They need a running Mutagen 0.18.1 daemon.
 
 ## What it will do
 
@@ -45,6 +45,8 @@ go build ./cmd/mutascope
 
 The linter is [golangci-lint](https://golangci-lint.run) 2.16.
 
+`scripts/check.sh` runs all checks at once, for both modules. With `--desktop` it runs the application too.
+
 The integration test runs its own Mutagen daemon, apart from yours. It needs `mutagen` 0.18.1 on `PATH`:
 
 ```
@@ -60,11 +62,15 @@ golangci-lint run
 go run .
 ```
 
-`frontend/index.html?preview` shows the session list with sample data in any browser.
+`frontend/index.html?preview` and `frontend/dropdown.html?preview` show the window and the dropdown with sample data in any browser.
 
 The icon's only source is `frontend/favicon.svg`. After changing it, run `build/render-icon.sh` (macOS with ImageMagick).
 
 Set `MUTASCOPE_DEBUG=1` to log every view the UI shows.
+
+`build/macos/package.sh` builds `Mutascope.app`, with the CLI inside, into `dist/` in the root of the repository.
+
+`go test -tags desktop -run TestDesktop .` builds the application and runs it on your desktop, against a Mutagen daemon of its own. CI does this on macOS, Windows and Linux, and keeps screenshots.
 
 ## Licence
 

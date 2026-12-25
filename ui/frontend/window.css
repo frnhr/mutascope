@@ -1,0 +1,266 @@
+body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 14px 8px 10px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+nav h2 {
+  padding: 0 8px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.entry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.entry .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry .number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry:hover,
+.entry[aria-current="true"] {
+  background: var(--hover);
+}
+
+.entry[aria-current="true"] .name {
+  font-weight: 600;
+}
+
+#mutagen {
+  margin-top: auto;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+main {
+  min-height: 0;
+  padding: 18px 24px 24px;
+  overflow-y: auto;
+}
+
+main header {
+  margin-bottom: 12px;
+}
+
+h1 {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+#address {
+  color: var(--muted);
+}
+
+#address:empty {
+  display: none;
+}
+
+#back {
+  color: var(--muted);
+}
+
+#back:hover {
+  color: var(--text);
+}
+
+.sync {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 10px minmax(0, auto) minmax(0, 1fr);
+  column-gap: 11px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sync:hover .name {
+  text-decoration: underline;
+}
+
+.sync > .mark {
+  align-self: center;
+}
+
+.sync .name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync .detail {
+  text-align: right;
+  font-size: 12px;
+}
+
+.links {
+  grid-column: 2 / -1;
+  display: block;
+}
+
+/* A session: two places, and the direction in which changes go. */
+.link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding-top: 2px;
+  font-size: 12px;
+}
+
+.link svg {
+  width: 40px;
+  height: 9px;
+  overflow: visible;
+}
+
+.link svg path {
+  fill: none;
+  stroke: var(--state);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The page of a sync. */
+.session + .session {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.session h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  padding: 12px 0 8px;
+}
+
+.place {
+  padding-top: 8px;
+}
+
+.place > * {
+  display: block;
+}
+
+.place strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.contents {
+  min-height: 1.4em;
+  color: var(--muted);
+}
+
+.scope {
+  display: grid;
+  justify-items: center;
+}
+
+.scope .state {
+  color: var(--state-text);
+  font-weight: 600;
+}
+
+.scope .state::first-letter {
+  text-transform: uppercase;
+}
+
+.activity {
+  color: var(--muted);
+  text-align: center;
+}
+
+.scope svg {
+  width: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scope .wire {
+  stroke: var(--state);
+  stroke-width: 2;
+}
+
+.scope .ring {
+  stroke: var(--muted);
+  stroke-width: 72;
+}
+
+.scope circle {
+  fill: var(--state);
+}
+
+[data-state="paused"] .scope circle {
+  display: none;
+}
+
+.session h3 {
+  margin: 18px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.conflicts li,
+.problems li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.session .text,
+.ignored li,
+.facts {
+  color: var(--muted);
+}
+
+.ignored ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.facts {
+  margin-top: 18px;
+}

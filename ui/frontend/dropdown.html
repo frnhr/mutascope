@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mutascope</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="dropdown.css">
+</head>
+<body>
+  <header>
+    <span class="mark" aria-hidden="true"></span>
+    <h1 id="summary-state"></h1>
+    <ul id="counts"></ul>
+  </header>
+
+  <main>
+    <ul id="syncs"></ul>
+    <p id="message" hidden></p>
+  </main>
+
+  <button id="open">Open Mutascope</button>
+
+  <template id="count">
+    <li><span class="mark" aria-hidden="true"></span><span class="number"></span></li>
+  </template>
+
+  <template id="sync">
+    <li>
+      <button class="sync">
+        <span class="mark" aria-hidden="true"></span>
+        <span class="name"></span>
+        <span class="state"></span>
+        <span class="path"></span>
+        <span class="detail"></span>
+      </button>
+    </li>
+  </template>
+
+  <script src="common.js"></script>
+  <script src="sample.js"></script>
+  <script src="dropdown.js"></script>
+</body>
+</html>

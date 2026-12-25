@@ -17,12 +17,12 @@ type recordingScreen struct {
 func (s *recordingScreen) setIcon(state string)   { s.calls = append(s.calls, "icon "+state) }
 func (s *recordingScreen) setTooltip(text string) { s.calls = append(s.calls, "tooltip "+text) }
 
-// draw records the state and, if there are sessions, the first one's detail,
-// so that a view with the same state and other sessions is told apart.
+// draw records the state and, if there are syncs, the first one's detail,
+// so that a view with the same state and other syncs is told apart.
 func (s *recordingScreen) draw(current view) {
 	call := "draw " + current.State
-	if len(current.Sessions) > 0 {
-		call += " " + current.Sessions[0].Detail
+	if len(current.Syncs) > 0 {
+		call += " " + current.Syncs[0].Detail
 	}
 	s.calls = append(s.calls, call)
 }
@@ -87,8 +87,8 @@ func TestPresenterSkipsUnchangedView(t *testing.T) {
 // A change inside the list redraws the list and leaves the tray alone.
 func TestPresenterTouchesTrayOnlyWhenItChanges(t *testing.T) {
 	got := present(t,
-		&view{State: "syncing", tooltip: "one", Sessions: []sessionRow{{Detail: "staging-beta 1/9 files"}}},
-		&view{State: "syncing", tooltip: "one", Sessions: []sessionRow{{Detail: "staging-beta 2/9 files"}}},
+		&view{State: "syncing", tooltip: "one", Syncs: []syncRow{{Detail: "staging-beta 1/9 files"}}},
+		&view{State: "syncing", tooltip: "one", Syncs: []syncRow{{Detail: "staging-beta 2/9 files"}}},
 		&view{State: "idle", tooltip: "two"},
 	)
 	want := []string{
@@ -157,7 +157,7 @@ func TestPresenterConcurrentReplaysNeverShowOldView(t *testing.T) {
 		}
 	}()
 	for number := range views {
-		presenter.show(view{State: "syncing", Sessions: []sessionRow{{Detail: strconv.Itoa(number)}}})
+		presenter.show(view{State: "syncing", Syncs: []syncRow{{Detail: strconv.Itoa(number)}}})
 	}
 	<-replaying
 	presenter.show(view{State: "end-of-test"})

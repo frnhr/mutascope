@@ -3,7 +3,8 @@ version: "2"
 
 run:
   build-tags:
-    - integration # Lint the integration test too.
+    - integration # Lint the tests that need a real daemon or a desktop too.
+    - desktop
 
 linters:
   # errcheck, govet, ineffassign, staticcheck and unused.

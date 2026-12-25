@@ -33,6 +33,24 @@ func (s Session) Detail() string {
 	}
 }
 
+// Activity is what Mutagen is doing with the session, or why it has stopped.
+// It is empty for a session that only waits for changes. Unlike Detail, it
+// leaves out errors, conflicts and problems.
+func (s Session) Activity() string {
+	switch {
+	case s.Paused:
+		return ""
+	case s.halted() || s.connecting() || s.Status == StatusDisconnected:
+		return string(s.Status)
+	case s.Status != StatusWatching:
+		return s.syncingDetail()
+	case s.Manual:
+		return "manual sync"
+	default:
+		return ""
+	}
+}
+
 func (s Session) problemDetail() string {
 	var parts []string
 	if s.halted() || s.connecting() {

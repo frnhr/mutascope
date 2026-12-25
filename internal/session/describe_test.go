@@ -60,6 +60,30 @@ func TestDetail(t *testing.T) {
 	}
 }
 
+func TestActivity(t *testing.T) {
+	cases := []struct {
+		name    string
+		session Session
+		want    string
+	}{
+		{"waiting for changes", Session{Status: StatusWatching}, ""},
+		{"conflicts are not an activity", Session{Status: StatusWatching, Conflicts: 1}, ""},
+		{"synchronized only when flushed", Session{Status: StatusWatching, Manual: true}, "manual sync"},
+		{"halted, without any error", Session{Status: StatusHaltedOnRootDeletion}, "halted-on-root-deletion"},
+		{"reconnecting after an error", Session{Status: StatusConnectingBeta, LastError: "failed"}, "connecting-beta"},
+		{"waiting to try again", Session{Status: StatusDisconnected, LastError: "failed"}, "disconnected"},
+		{"staging despite conflicts", Session{Status: StatusStagingBeta, Conflicts: 1, Beta: Endpoint{Staging: &Staging{ReceivedFiles: 7, ExpectedFiles: 20}}}, "staging-beta 7/20 files"},
+		{"paused", Session{Paused: true, Status: StatusDisconnected}, ""},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := testCase.session.Activity(); got != testCase.want {
+				t.Errorf("Activity() = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
 func TestSummaryString(t *testing.T) {
 	cases := []struct {
 		summary Summary

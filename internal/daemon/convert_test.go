@@ -3,14 +3,17 @@ package daemon
 import (
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/mutagen-io/mutagen/pkg/identifier"
+	"github.com/mutagen-io/mutagen/pkg/selection"
 	"github.com/mutagen-io/mutagen/pkg/synchronization"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/compression"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
+	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
 	"github.com/mutagen-io/mutagen/pkg/url"
 
@@ -88,6 +91,7 @@ func TestValidateAcceptsSSPLOnlyConfiguration(t *testing.T) {
 
 func TestValidateRejects(t *testing.T) {
 	cases := map[string]func(*synchronization.State){
+		"unknown version":    func(state *synchronization.State) { state.Session.Version = 99 },
 		"nil session":        func(state *synchronization.State) { state.Session = nil },
 		"empty identifier":   func(state *synchronization.State) { state.Session.Identifier = "" },
 		"invalid identifier": func(state *synchronization.State) { state.Session.Identifier = "not-an-id" },
@@ -119,7 +123,15 @@ func TestConvert(t *testing.T) {
 	state.Status = synchronization.Status_StagingBeta
 	state.LastError = "something failed"
 	state.SuccessfulCycles = 12
-	state.Conflicts = []*core.Conflict{{}, {}}
+	state.Session.Configuration.DefaultIgnores = []string{".DS_Store"}
+	state.Session.Configuration.Ignores = []string{"node_modules", "!keep"}
+	state.Session.Configuration.IgnoreVCSMode = ignore.IgnoreVCSMode_IgnoreVCSModeIgnore
+	file := &core.Entry{Kind: core.EntryKind_File, Digest: []byte{1}}
+	state.Conflicts = []*core.Conflict{{
+		Root:         "media",
+		AlphaChanges: []*core.Change{{Path: "media", Old: file}},
+		BetaChanges:  []*core.Change{{Path: "media/a", New: file}, {Path: "media/b", Old: file}},
+	}}
 	state.ExcludedConflicts = 3
 	state.AlphaState = &synchronization.EndpointState{
 		Connected:            true,
@@ -149,6 +161,8 @@ func TestConvert(t *testing.T) {
 		Labels:     map[string]string{"host": "example"},
 		Alpha: session.Endpoint{
 			URL:           localPath(),
+			Protocol:      session.ProtocolLocal,
+			Path:          localPath(),
 			Connected:     true,
 			Scanned:       true,
 			Directories:   4,
@@ -156,11 +170,17 @@ func TestConvert(t *testing.T) {
 			SymbolicLinks: 2,
 			TotalFileSize: 4096,
 			ScanProblems:  6,
+			NamedProblems: []session.Problem{{Path: "a", Error: "unreadable"}},
 		},
 		Beta: session.Endpoint{
 			URL:                "dev@example.com:/srv/web",
+			Protocol:           session.ProtocolSSH,
+			User:               "dev",
+			Host:               "example.com",
+			Path:               "/srv/web",
 			Connected:          true,
 			TransitionProblems: 3,
+			NamedProblems:      []session.Problem{{Path: "b", Error: "denied"}, {Path: "c", Error: "denied"}},
 			Staging: &session.Staging{
 				Path:          "assets/logo.png",
 				ReceivedFiles: 7,
@@ -168,10 +188,20 @@ func TestConvert(t *testing.T) {
 				ReceivedSize:  2048,
 			},
 		},
+		Mode:             session.ModeTwoWaySafe,
 		Status:           session.StatusStagingBeta,
 		LastError:        "something failed",
 		SuccessfulCycles: 12,
-		Conflicts:        5,
+		Conflicts:        4,
+		NamedConflicts: []session.Conflict{{
+			Path:  "media",
+			Alpha: []session.Change{{Path: "media", Kind: session.ChangeDeleted}},
+			Beta:  []session.Change{{Path: "media/a", Kind: session.ChangeCreated}, {Path: "media/b", Kind: session.ChangeDeleted}},
+		}},
+		Ignores:      []string{".DS_Store", "node_modules", "!keep"},
+		IgnoreSyntax: "mutagen",
+		IgnoreVCS:    true,
+		Created:      state.Session.CreationTime.AsTime(),
 	}
 	if got := convert(state); !reflect.DeepEqual(got, want) {
 		t.Errorf("convert() =\n%+v\nwant\n%+v", got, want)
@@ -202,6 +232,87 @@ func TestConvertManual(t *testing.T) {
 				t.Errorf("Manual = %v, want %v", got, testCase.want)
 			}
 		})
+	}
+}
+
+func TestChangeKind(t *testing.T) {
+	one := &core.Entry{Kind: core.EntryKind_File, Digest: []byte{1}}
+	same := &core.Entry{Kind: core.EntryKind_File, Digest: []byte{1}}
+	other := &core.Entry{Kind: core.EntryKind_File, Digest: []byte{2}}
+	folder := &core.Entry{Kind: core.EntryKind_Directory}
+	cases := []struct {
+		before, after *core.Entry
+		want          session.ChangeKind
+	}{
+		{nil, one, session.ChangeCreated},
+		{one, nil, session.ChangeDeleted},
+		{one, other, session.ChangeChanged},
+		{folder, one, session.ChangeChanged},
+		{one, same, session.ChangeUnchanged},
+		{folder, &core.Entry{Kind: core.EntryKind_Directory}, session.ChangeUnknown},
+		{nil, nil, session.ChangeAbsent},
+		{nil, &core.Entry{Kind: core.EntryKind_Untracked}, session.ChangeUnsynced},
+		{one, &core.Entry{Kind: core.EntryKind_Untracked}, session.ChangeUnsynced},
+		{nil, &core.Entry{Kind: core.EntryKind_Problematic, Problem: "denied"}, session.ChangeUnreadable},
+	}
+	for _, testCase := range cases {
+		if got := changeKind(testCase.before, testCase.after); got != testCase.want {
+			t.Errorf("changeKind(%v, %v) = %q, want %q", testCase.before, testCase.after, got, testCase.want)
+		}
+	}
+}
+
+func TestConvertMode(t *testing.T) {
+	for mode, want := range map[core.SynchronizationMode]session.Mode{
+		core.SynchronizationMode_SynchronizationModeDefault:        session.ModeTwoWaySafe,
+		core.SynchronizationMode_SynchronizationModeTwoWaySafe:     session.ModeTwoWaySafe,
+		core.SynchronizationMode_SynchronizationModeTwoWayResolved: session.ModeTwoWayResolved,
+		core.SynchronizationMode_SynchronizationModeOneWaySafe:     session.ModeOneWaySafe,
+		core.SynchronizationMode_SynchronizationModeOneWayReplica:  session.ModeOneWayReplica,
+	} {
+		state := validState(t)
+		state.Session.Configuration.SynchronizationMode = mode
+		got := convert(state).Mode
+		if got != want {
+			t.Errorf("mode %v converts to %q, want %q", mode, got, want)
+		}
+		if oneWay := strings.HasPrefix(string(want), "one-way"); got.OneWay() != oneWay {
+			t.Errorf("%q: OneWay() = %v, want %v", got, got.OneWay(), oneWay)
+		}
+	}
+}
+
+func TestConvertDockerDaemon(t *testing.T) {
+	cases := []struct {
+		environment, parameters map[string]string
+		want                    string
+	}{
+		{nil, nil, ""},
+		{map[string]string{"DOCKER_CONTEXT": "production", "DOCKER_TLS_VERIFY": "1"}, nil, "production"},
+		{map[string]string{"DOCKER_CONTEXT": "production", "DOCKER_HOST": "tcp://example.com"}, nil, "tcp://example.com"},
+		{map[string]string{"DOCKER_HOST": "tcp://example.com"}, map[string]string{"context": "staging"}, "staging"},
+		{map[string]string{"DOCKER_CONFIG": "/work/docker"}, map[string]string{"context": "staging"}, "staging in /work/docker"},
+		{map[string]string{"DOCKER_CONFIG": "/work/docker"}, map[string]string{"host": "tcp://example.com"}, "tcp://example.com"},
+	}
+	for _, testCase := range cases {
+		state := validState(t)
+		state.Session.Beta = &url.URL{
+			Kind: url.Kind_Synchronization, Protocol: url.Protocol_Docker, Host: "database", Path: "/data",
+			Environment: testCase.environment, Parameters: testCase.parameters,
+		}
+		if err := validate(state); err != nil {
+			t.Fatal(err)
+		}
+		if got := convert(state).Beta.Docker; got != testCase.want {
+			t.Errorf("Docker = %q, want %q", got, testCase.want)
+		}
+	}
+}
+
+// Mutagen must accept the label that groups sessions.
+func TestSyncLabelIsValid(t *testing.T) {
+	if err := selection.EnsureLabelKeyValid(session.SyncLabel); err != nil {
+		t.Errorf("Mutagen rejects the label key %q: %v", session.SyncLabel, err)
 	}
 }
 

@@ -108,7 +108,7 @@ func TestSortByState(t *testing.T) {
 	if sessions[0].Name != "paused" {
 		t.Error("SortByState changed its argument")
 	}
-	if empty := SortByState(nil); empty == nil || len(empty) != 0 {
+	if empty := SortByState[Session](nil); empty == nil || len(empty) != 0 {
 		t.Errorf("SortByState(nil) = %#v, want an empty, non-nil slice", empty)
 	}
 }

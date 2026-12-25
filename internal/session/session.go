@@ -3,7 +3,10 @@
 // way session data is obtained can change without touching them.
 package session
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Status is the status Mutagen reports for a session, in Mutagen's own
 // spelling.
@@ -42,6 +45,32 @@ const (
 	StateNone State = "none"
 )
 
+// Protocol is how Mutagen reaches an endpoint, in Mutagen's own spelling.
+type Protocol string
+
+// The protocols of Mutagen 0.18.
+const (
+	ProtocolLocal  Protocol = "local"
+	ProtocolSSH    Protocol = "ssh"
+	ProtocolDocker Protocol = "docker"
+)
+
+// Mode is how a session treats changes, in Mutagen's own spelling.
+type Mode string
+
+// The modes of Mutagen 0.18.
+const (
+	ModeTwoWaySafe     Mode = "two-way-safe"
+	ModeTwoWayResolved Mode = "two-way-resolved"
+	ModeOneWaySafe     Mode = "one-way-safe"
+	ModeOneWayReplica  Mode = "one-way-replica"
+)
+
+// OneWay reports whether changes go from alpha to beta only.
+func (m Mode) OneWay() bool {
+	return m == ModeOneWaySafe || m == ModeOneWayReplica
+}
+
 // Staging is the progress of files being transferred to an endpoint.
 type Staging struct {
 	Path          string `json:"path"`
@@ -52,17 +81,76 @@ type Staging struct {
 
 // Endpoint is one side of a session.
 type Endpoint struct {
-	URL                string   `json:"url"`
-	Connected          bool     `json:"connected"`
-	Scanned            bool     `json:"scanned"`
-	Directories        uint64   `json:"directories"`
-	Files              uint64   `json:"files"`
-	SymbolicLinks      uint64   `json:"symbolicLinks"`
-	TotalFileSize      uint64   `json:"totalFileSize"`
-	ScanProblems       uint64   `json:"scanProblems"`
-	TransitionProblems uint64   `json:"transitionProblems"`
-	Staging            *Staging `json:"staging,omitempty"`
+	URL string `json:"url"`
+	// Protocol, User, Host, Port and Path are the parts of URL. Only Protocol
+	// and Path are set for a folder on this computer. Host is a container for
+	// ProtocolDocker. Port is zero if the URL has none.
+	Protocol Protocol `json:"protocol"`
+	User     string   `json:"user,omitempty"`
+	Host     string   `json:"host,omitempty"`
+	Port     uint32   `json:"port,omitempty"`
+	Path     string   `json:"path"`
+	// Docker is the Docker daemon of a container: its context or its host. It
+	// is empty for the default one.
+	Docker             string `json:"docker,omitempty"`
+	Connected          bool   `json:"connected"`
+	Scanned            bool   `json:"scanned"`
+	Directories        uint64 `json:"directories"`
+	Files              uint64 `json:"files"`
+	SymbolicLinks      uint64 `json:"symbolicLinks"`
+	TotalFileSize      uint64 `json:"totalFileSize"`
+	ScanProblems       uint64 `json:"scanProblems"`
+	TransitionProblems uint64 `json:"transitionProblems"`
+	// NamedProblems are the first scan and transition problems. The daemon
+	// names at most ten of each and counts the rest.
+	NamedProblems []Problem `json:"namedProblems,omitempty"`
+	Staging       *Staging  `json:"staging,omitempty"`
 }
+
+// Problem is something that kept Mutagen from reading or writing a path.
+type Problem struct {
+	// Path is relative to the endpoint, and empty for the endpoint itself.
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+// Conflict is a path that Mutagen does not synchronize, because it changed in
+// both places.
+type Conflict struct {
+	// Path is relative to the endpoints, and empty for the endpoints
+	// themselves.
+	Path string `json:"path"`
+	// Alpha and Beta are what happened in each place, at Path or below it.
+	Alpha []Change `json:"alpha"`
+	Beta  []Change `json:"beta"`
+}
+
+// Change is what happened to a path since the last synchronization.
+type Change struct {
+	Path string     `json:"path"`
+	Kind ChangeKind `json:"kind"`
+}
+
+// ChangeKind says what happened to a path, in a word.
+type ChangeKind string
+
+// The kinds of changes. Some only say what there is, because Mutagen also
+// reports a side that did not change.
+const (
+	ChangeCreated   ChangeKind = "created"
+	ChangeChanged   ChangeKind = "changed"
+	ChangeDeleted   ChangeKind = "deleted"
+	ChangeUnchanged ChangeKind = "unchanged"
+	ChangeAbsent    ChangeKind = "absent"
+	// ChangeUnsynced is for something that Mutagen does not synchronize, such
+	// as an ignored file. When it got there is not known.
+	ChangeUnsynced ChangeKind = "unsynced"
+	// ChangeUnreadable is for something that Mutagen cannot read.
+	ChangeUnreadable ChangeKind = "unreadable"
+	// ChangeUnknown is for a folder. Mutagen does not report whether something
+	// in it has changed.
+	ChangeUnknown ChangeKind = "unknown"
+)
 
 // Session is one synchronization session and its current condition.
 type Session struct {
@@ -71,6 +159,7 @@ type Session struct {
 	Labels     map[string]string `json:"labels,omitempty"`
 	Alpha      Endpoint          `json:"alpha"`
 	Beta       Endpoint          `json:"beta"`
+	Mode       Mode              `json:"mode"`
 	Paused     bool              `json:"paused"`
 	// Manual means the session synchronizes only when it is flushed: both
 	// endpoints are in Mutagen's no-watch mode.
@@ -79,6 +168,18 @@ type Session struct {
 	LastError        string `json:"lastError,omitempty"`
 	SuccessfulCycles uint64 `json:"successfulCycles"`
 	Conflicts        uint64 `json:"conflicts"`
+	// NamedConflicts are the first conflicts. The daemon names at most ten
+	// and counts the rest.
+	NamedConflicts []Conflict `json:"namedConflicts,omitempty"`
+	// Ignores are the ignore rules, in Mutagen's syntax. The last rule that
+	// matches a path wins.
+	Ignores []string `json:"ignores,omitempty"`
+	// IgnoreSyntax is how to read the rules: "mutagen" or "docker".
+	IgnoreSyntax string `json:"ignoreSyntax"`
+	// IgnoreVCS means that folders such as .git are ignored, whatever the
+	// rules say.
+	IgnoreVCS bool      `json:"ignoreVCS"`
+	Created   time.Time `json:"created"`
 }
 
 // Problems is the number of scan and transition problems on both endpoints.

@@ -2,7 +2,13 @@ package session
 
 import "slices"
 
-// Summary reduces a set of sessions to one state and a count per state.
+// stateful is a Session or a Sync.
+type stateful interface {
+	State() State
+}
+
+// Summary reduces a set of sessions or syncs to one state and a count per
+// state.
 type Summary struct {
 	State      State `json:"state"`
 	Problem    int   `json:"problem"`
@@ -12,13 +18,13 @@ type Summary struct {
 	Paused     int   `json:"paused"`
 }
 
-// Summarize computes the summary of sessions. Paused sessions are counted but
-// do not affect the summary state. Without sessions that are not paused, the
+// Summarize computes the summary of sessions or syncs. Paused ones are counted
+// but do not affect the summary state. Without any that are not paused, the
 // state is StateNone.
-func Summarize(sessions []Session) Summary {
+func Summarize[Item stateful](items []Item) Summary {
 	summary := Summary{State: StateNone}
-	for _, session := range sessions {
-		switch session.State() {
+	for _, item := range items {
+		switch item.State() {
 		case StateProblem:
 			summary.Problem++
 		case StateConnecting:
@@ -61,14 +67,14 @@ func stateRank(state State) int {
 	}
 }
 
-// SortByState returns a copy of sessions ordered by state, worst first.
-// Sessions in the same state keep their order.
-func SortByState(sessions []Session) []Session {
-	sorted := slices.Clone(sessions)
+// SortByState returns a copy of items ordered by state, worst first. Items in
+// the same state keep their order.
+func SortByState[Item stateful](items []Item) []Item {
+	sorted := slices.Clone(items)
 	if sorted == nil {
-		sorted = []Session{}
+		sorted = []Item{}
 	}
-	slices.SortStableFunc(sorted, func(first, second Session) int {
+	slices.SortStableFunc(sorted, func(first, second Item) int {
 		return stateRank(first.State()) - stateRank(second.State())
 	})
 	return sorted

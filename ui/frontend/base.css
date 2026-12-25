@@ -18,6 +18,8 @@
   --text: #1c1c1e;
   --muted: #636366;
   --line: #e5e5ea;
+  --panel: #f3f3f5;
+  --hover: #ececf0;
 
   --problem-text: #c4262b;
   --connecting-text: #8f5c00;
@@ -31,6 +33,8 @@
     --text: #f2f2f7;
     --muted: #a1a1a8;
     --line: #38383a;
+    --panel: #27272a;
+    --hover: #343438;
 
     --problem-text: #ff7b7f;
     --connecting-text: #e8a628;
@@ -50,8 +54,6 @@ html, body {
 }
 
 body {
-  display: flex;
-  flex-direction: column;
   background: var(--background);
   color: var(--text);
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -96,85 +98,26 @@ body {
   [data-state="syncing"] > .mark { animation: none; }
 }
 
-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-header > .mark {
-  width: 14px;
-  height: 14px;
-}
-
-h1 {
-  flex: 1;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-h1::first-letter {
-  text-transform: uppercase;
-}
-
-#counts {
-  display: flex;
-  gap: 12px;
+ul {
   list-style: none;
 }
 
-#counts li {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-variant-numeric: tabular-nums;
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
 }
 
-#counts .mark {
-  width: 8px;
-  height: 8px;
-}
-
-main {
-  flex: 1;
-  overflow-y: auto;
-}
-
-#sessions {
-  list-style: none;
-}
-
-.session {
-  display: grid;
-  grid-template-columns: 10px 1fr auto;
-  column-gap: 10px;
-  align-items: center;
-  padding: 9px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.session .name {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.session .state {
-  color: var(--state-text);
-  font-size: 12px;
-}
-
-.session .path,
-.session .detail {
-  grid-column: 2 / -1;
-  font-size: 12px;
+:focus-visible {
+  outline: 2px solid var(--syncing);
+  outline-offset: -2px;
 }
 
 /* A path that does not fit loses its start, not its end. */
-.session .path {
+.path {
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -183,14 +126,14 @@ main {
   text-align: left;
 }
 
-.session .detail {
-  color: var(--state-text);
-  overflow-wrap: anywhere;
+.path:empty,
+.detail:empty {
+  display: none;
 }
 
-.session .detail:empty,
-.session .path:empty {
-  display: none;
+.detail {
+  color: var(--state-text);
+  overflow-wrap: anywhere;
 }
 
 #message {
