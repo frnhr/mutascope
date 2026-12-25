@@ -188,7 +188,7 @@ func main() {
 	tray.SetIcon(trayIcon(stateUnavailable))
 	tray.SetTooltip("Mutascope")
 	tray.SetMenu(menu)
-	tray.AttachWindow(dropdown).WindowOffset(5)
+	attachDropdown(tray, dropdown, logger)
 	if runtime.GOOS == "linux" {
 		// On Linux the label names the tray item, and it would be "Wails".
 		// Elsewhere a label is text beside the icon, which is not wanted.
