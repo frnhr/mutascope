@@ -12,6 +12,7 @@
   --idle: #2fb344;
   --paused: #8c8c8c;
   --unavailable: #8c8c8c;
+  --none: #8c8c8c;
 
   --background: #ffffff;
   --text: #1c1c1e;
@@ -73,10 +74,12 @@ body {
 [data-state="idle"] { --state: var(--idle); --state-text: var(--idle-text); }
 [data-state="paused"] { --state: var(--paused); --state-text: var(--muted); }
 [data-state="unavailable"] { --state: var(--unavailable); --state-text: var(--muted); }
+[data-state="none"] { --state: var(--none); --state-text: var(--muted); }
 
 /* A state without activity is a ring, so it differs by shape too. */
 [data-state="paused"] > .mark,
-[data-state="unavailable"] > .mark {
+[data-state="unavailable"] > .mark,
+[data-state="none"] > .mark {
   background: none;
   border: 2px solid var(--state);
 }

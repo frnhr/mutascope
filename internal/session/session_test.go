@@ -49,13 +49,13 @@ func TestSummarize(t *testing.T) {
 		sessions []Session
 		want     Summary
 	}{
-		{"no sessions", nil, Summary{State: StateIdle}},
+		{"no sessions", nil, Summary{State: StateNone}},
 		{"all idle", []Session{idle, idle}, Summary{State: StateIdle, Idle: 2}},
 		{"syncing beats idle", []Session{idle, syncing}, Summary{State: StateSyncing, Idle: 1, Syncing: 1}},
 		{"connecting beats syncing", []Session{syncing, connecting}, Summary{State: StateConnecting, Connecting: 1, Syncing: 1}},
 		{"problem beats all", []Session{syncing, problem, idle, connecting}, Summary{State: StateProblem, Problem: 1, Connecting: 1, Syncing: 1, Idle: 1}},
 		{"paused does not count", []Session{paused, idle}, Summary{State: StateIdle, Idle: 1, Paused: 1}},
-		{"only paused", []Session{paused}, Summary{State: StateIdle, Paused: 1}},
+		{"only paused", []Session{paused}, Summary{State: StateNone, Paused: 1}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

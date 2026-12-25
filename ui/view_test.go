@@ -47,6 +47,33 @@ func TestNewViewOfSessions(t *testing.T) {
 	}
 }
 
+func TestNewViewWithoutSessions(t *testing.T) {
+	got := newView(daemon.Update{})
+	want := view{
+		State:    "none",
+		Counts:   []stateCount{},
+		Sessions: []sessionRow{},
+		tooltip:  "Mutascope: none",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("newView() =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// Paused sessions are listed, but the summary is the one of no sessions.
+func TestNewViewOfPausedSessions(t *testing.T) {
+	got := newView(daemon.Update{Sessions: []session.Session{{Name: "old", Paused: true}}})
+	want := view{
+		State:    "none",
+		Counts:   []stateCount{{"paused", 1}},
+		Sessions: []sessionRow{{Name: "old", State: "paused"}},
+		tooltip:  "Mutascope: none: 1 paused",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("newView() =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
 func TestNewViewWhenUnavailable(t *testing.T) {
 	cases := []struct {
 		name string

@@ -37,7 +37,7 @@ Each session has one state.
 
 The first matching row wins.
 
-`status` and `watch` reduce all sessions to one summary: the first of `problem`, `connecting`, `syncing` that any session is in, else `idle`. Paused sessions do not affect the summary.
+`status` and `watch` reduce all sessions to one summary: the first of `problem`, `connecting`, `syncing`, `idle` that any session is in, else `none`. Paused sessions do not affect the summary, so with only paused sessions it is `none`, as without sessions.
 
 A session that reconnects after a failure is a `problem`. Its detail shows both facts: `connecting-beta; last error: ...`. It is not `connecting`, because Mutagen reconnects after every failed synchronization, not only after a lost connection. When a large session fails every time, reconnecting can be the only moment that its error is visible.
 

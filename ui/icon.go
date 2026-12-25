@@ -12,7 +12,8 @@ import (
 
 // The tray icon is the mark of the application icon, frontend/favicon.svg: a
 // ring in two halves around a dot. Here the dot has the color of the summary
-// state, and without readable sessions the ring is empty.
+// state. Without active sessions, or without readable ones, the ring is
+// empty.
 //
 // The icon is drawn here, not loaded from image files, so that the states and
 // their colors live in one place.
