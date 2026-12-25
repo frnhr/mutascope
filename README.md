@@ -68,6 +68,8 @@ The icon's only source is `frontend/favicon.svg`. After changing it, run `build/
 
 Set `MUTASCOPE_DEBUG=1` to log every view the UI shows.
 
+`build/macos/package.sh` builds `Mutascope.app` into `dist/` in the root of the repository.
+
 `go test -tags desktop -run TestDesktop .` builds the application and runs it on your desktop, against a Mutagen daemon of its own. CI does this on macOS, Windows and Linux, and keeps screenshots.
 
 ## Licence

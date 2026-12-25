@@ -17,7 +17,7 @@ The daemon client comes early on purpose: it tests the riskiest assumption, that
 ## Milestone 2: a window to work in
 
 1. The window, read-only: servers, syncs, and a page per sync.
-2. Packages to install on macOS, Windows and Linux. Signing can wait for a public release. "Install CLI tool" fits here.
+2. Packages to install: macOS first, later Windows and Linux. Signing can wait for a public release. "Install CLI tool" fits here.
 3. New sync: pick a server and a folder, see what would be synced, create. This is the pre-flight analysis of [features](02-features.md). Also adding and editing servers.
 4. Templates, each with one or more parts.
 

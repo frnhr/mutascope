@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -18,14 +19,14 @@ import (
 )
 
 // TestDesktop builds the application and runs it on the desktop, against a
-// Mutagen daemon of its own. It needs the mutagen command on PATH, and no
-// other running Mutascope.
+// Mutagen daemon of its own. It needs the mutagen command on PATH.
 //
 // With MUTASCOPE_SCREENSHOTS set to a directory, it saves a picture of the
 // whole screen there.
 func TestDesktop(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
+	// Not deferred, because that would kill the application before it can quit.
+	t.Cleanup(cancel)
 
 	folders := t.TempDir()
 	for _, name := range []string{"shop", "shop-media", "docs", "notes"} {
@@ -34,13 +35,7 @@ func TestDesktop(t *testing.T) {
 	// Another content of the same file is a conflict.
 	daemontest.WriteFile(t, filepath.Join(folders, "docs", "there", "file.txt"), "from there")
 
-	binary := filepath.Join(t.TempDir(), "mutascope-ui")
-	if runtime.GOOS == "windows" {
-		binary += ".exe"
-	}
-	if output, err := exec.CommandContext(ctx, "go", "build", "-tags", "production", "-o", binary, ".").CombinedOutput(); err != nil {
-		t.Fatalf("unable to build the application: %v\n%s", err, output)
-	}
+	binary := build(ctx, t)
 
 	mutagen := daemontest.Start(ctx, t)
 	create := func(name string, options ...string) {
@@ -72,6 +67,26 @@ func TestDesktop(t *testing.T) {
 	if log := app.log(); strings.Contains(log, "level=ERROR") {
 		t.Error("the application logged errors")
 	}
+}
+
+// build builds the application, on macOS as the package to install, and
+// returns the path of its executable.
+func build(ctx context.Context, t *testing.T) string {
+	t.Helper()
+	directory := t.TempDir()
+	command := exec.CommandContext(ctx, "build/macos/package.sh", directory)
+	binary := filepath.Join(directory, "Mutascope.app", "Contents", "MacOS", "Mutascope")
+	if runtime.GOOS != "darwin" {
+		binary = filepath.Join(directory, "mutascope-ui")
+		if runtime.GOOS == "windows" {
+			binary += ".exe"
+		}
+		command = exec.CommandContext(ctx, "go", "build", "-tags", "production", "-o", binary, ".")
+	}
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("unable to build the application: %v\n%s", err, output)
+	}
+	return binary
 }
 
 // runningApp is a running Mutascope.
@@ -106,11 +121,19 @@ func start(ctx context.Context, t *testing.T, binary string, arguments ...string
 		t.Fatal(err)
 	}
 	go func() {
-		// The end of the test kills it, so an error is expected here.
+		// It may end by a signal, so an error is expected here.
 		_ = process.Wait()
 		close(app.exited)
 	}()
 	t.Cleanup(func() {
+		// Windows does not have this signal. The application is killed there.
+		if process.Process.Signal(syscall.SIGTERM) == nil {
+			select {
+			case <-app.exited:
+			case <-time.After(10 * time.Second):
+				t.Error("the application did not quit")
+			}
+		}
 		_ = process.Process.Kill()
 		<-app.exited
 		t.Logf("output of the application:\n%s", app.log())
