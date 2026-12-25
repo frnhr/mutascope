@@ -19,9 +19,8 @@ type configFiles struct {
 	// names are the names given to hosts, in the order of the configuration.
 	// Patterns, such as *.example.com, are left out.
 	names []string
-	// paths are the files read, and the files that do not exist but were
-	// asked for by name.
-	paths []string
+	// text is the content of all files, to tell whether anything has changed.
+	text string
 }
 
 // readConfig reads an SSH configuration file. A file that does not exist is an
@@ -40,13 +39,13 @@ func (c *configFiles) read(path, directory string, depth int) error {
 	if depth > maximumIncludeDepth {
 		return fmt.Errorf("too many nested Include directives at %s", path)
 	}
-	c.paths = append(c.paths, path)
 	content, err := os.ReadFile(path) //nolint:gosec // The user's own configuration names the files.
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return fmt.Errorf("unable to read the SSH configuration: %w", err)
 	}
+	c.text += path + "\n" + string(content) + "\n"
 
 	for line := range strings.Lines(string(content)) {
 		keyword, arguments := splitLine(line)
@@ -106,21 +105,45 @@ func splitLine(line string) (keyword string, arguments []string) {
 	rest := strings.TrimLeft(line[end:], " \t")
 	rest = strings.TrimLeft(strings.TrimPrefix(rest, "="), " \t")
 
-	for rest != "" {
-		var argument string
-		if rest[0] == '"' {
-			argument, rest, _ = strings.Cut(rest[1:], `"`)
-		} else if rest[0] == '#' {
-			break
-		} else {
-			end := strings.IndexAny(rest, " \t")
-			if end < 0 {
-				end = len(rest)
-			}
-			argument, rest = rest[:end], rest[end:]
+	return keyword, splitArguments(rest)
+}
+
+// splitArguments splits arguments as OpenSSH does: words can have single or
+// double quotes in them, and a backslash escapes a quote, another backslash,
+// or a space outside quotes. A word that starts with # starts a comment.
+func splitArguments(text string) []string {
+	var arguments []string
+	for {
+		text = strings.TrimLeft(text, " \t")
+		if text == "" || text[0] == '#' {
+			return arguments
 		}
-		arguments = append(arguments, argument)
-		rest = strings.TrimLeft(rest, " \t")
+		var argument strings.Builder
+		var quote byte
+		position := 0
+		for ; position < len(text); position++ {
+			character := text[position]
+			if character == '\\' && position+1 < len(text) {
+				next := text[position+1]
+				if next == '\'' || next == '"' || next == '\\' || (next == ' ' && quote == 0) {
+					argument.WriteByte(next)
+					position++
+					continue
+				}
+			}
+			if quote == 0 && (character == ' ' || character == '\t') {
+				break
+			}
+			switch {
+			case quote == 0 && (character == '"' || character == '\''):
+				quote = character
+			case quote != 0 && character == quote:
+				quote = 0
+			default:
+				argument.WriteByte(character)
+			}
+		}
+		arguments = append(arguments, argument.String())
+		text = text[position:]
 	}
-	return keyword, arguments
 }

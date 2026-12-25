@@ -29,7 +29,7 @@ func TestReadConfigCollectsNames(t *testing.T) {
 		"Host web www",
 		"  HostName web.example.com",
 		"HOST = equals",
-		"host\t\"quoted name\"  # not a host",
+		"host\t\"quoted name\" 'single' es\\\"caped back\\\\slash  # not a host",
 		"Host *.example.com !secret.example.com plain",
 		"Host -oProxyCommand=evil",
 		"Match host other",
@@ -43,12 +43,14 @@ func TestReadConfigCollectsNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"first", "second", "web", "www", "equals", "quoted name", "plain", "last"}
+	want := []string{"first", "second", "web", "www", "equals", "quoted name", "single", `es"caped`, `back\slash`, "plain", "last"}
 	if !slices.Equal(config.names, want) {
 		t.Errorf("names = %q, want %q", config.names, want)
 	}
-	if len(config.paths) != 3 {
-		t.Errorf("paths = %q, want the file and its two includes", config.paths)
+	for _, part := range []string{"Host last", "Host first", "Host second"} {
+		if !strings.Contains(config.text, part) {
+			t.Errorf("text = %q, want it to have %q", config.text, part)
+		}
 	}
 }
 
