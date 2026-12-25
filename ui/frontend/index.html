@@ -5,35 +5,57 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mutascope</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="window.css">
 </head>
 <body>
-  <header>
-    <span id="summary-mark" class="mark" aria-hidden="true"></span>
-    <h1 id="summary-state"></h1>
-    <ul id="counts"></ul>
-  </header>
+  <nav>
+    <ul id="everything"></ul>
+    <section id="server-section">
+      <h2>Servers</h2>
+      <ul id="servers"></ul>
+    </section>
+    <p id="mutagen"></p>
+  </nav>
 
   <main>
-    <ul id="sessions"></ul>
+    <header>
+      <h1 id="title"></h1>
+      <p id="address"></p>
+    </header>
+    <ul id="syncs"></ul>
     <p id="message" hidden></p>
   </main>
 
-  <template id="count">
-    <li><span class="mark" aria-hidden="true"></span><span class="number"></span></li>
-  </template>
-
-  <template id="session">
-    <li class="session">
-      <span class="mark" aria-hidden="true"></span>
-      <span class="name"></span>
-      <span class="state"></span>
-      <span class="path alpha"></span>
-      <span class="path beta"></span>
-      <span class="detail"></span>
+  <template id="entry">
+    <li>
+      <button class="entry">
+        <span class="mark" aria-hidden="true"></span>
+        <span class="name"></span>
+        <span class="number"></span>
+      </button>
     </li>
   </template>
 
-  <script src="app.js" defer></script>
+  <template id="sync">
+    <li class="sync">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="name"></span>
+      <span class="detail"></span>
+      <ul class="links"></ul>
+    </li>
+  </template>
+
+  <template id="link">
+    <li class="link">
+      <span class="path"></span>
+      <svg viewBox="0 0 40 9" role="img"><path></path></svg>
+      <span class="path"></span>
+    </li>
+  </template>
+
+  <script src="common.js"></script>
+  <script src="sample.js"></script>
+  <script src="window.js"></script>
 </body>
 </html>

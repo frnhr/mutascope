@@ -1,6 +1,6 @@
-// Command mutascope-ui shows the state of Mutagen sessions as a tray icon with
-// a session list. It draws what the core reports and holds no behavior of its
-// own.
+// Command mutascope-ui shows the state of Mutagen sessions: in a window, and
+// for a quick look in a dropdown of its tray icon. It draws what the core
+// reports and holds no behavior of its own.
 package main
 
 import (
@@ -14,8 +14,11 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/services/dock"
 
 	"github.com/frnhr/mutascope/internal/daemon"
+	"github.com/frnhr/mutascope/internal/server"
+	"github.com/frnhr/mutascope/internal/session"
 )
 
 //go:embed frontend
@@ -32,9 +35,13 @@ const updateInterval = 250 * time.Millisecond
 // The events between this program and frontend/app.js.
 const (
 	eventView   = "view"   // To the front end: a view to draw.
-	eventReady  = "ready"  // From the front end: it is loaded and wants the view.
-	eventFailed = "failed" // From the front end: it could not draw a view.
+	eventReady  = "ready"  // From a page: it is loaded and wants the view.
+	eventFailed = "failed" // From a page: it could not draw a view.
+	eventOpen   = "open"   // From the dropdown or a second start: show the window.
 )
+
+// applicationID identifies the application to the operating system.
+const applicationID = "io.github.frnhr.mutascope"
 
 func main() {
 	frontend, err := fs.Sub(embedded, "frontend")
@@ -45,8 +52,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	directory, err := server.NewDirectory()
+	if err != nil {
+		log.Fatal(err)
+	}
 	logger := newLogger()
 
+	dockIcon := dock.New()
 	app := application.New(application.Options{
 		Name:        "Mutascope",
 		Description: "A companion to Mutagen file synchronization",
@@ -54,15 +70,53 @@ func main() {
 		Assets: application.AssetOptions{
 			Handler: application.BundledAssetFileServer(frontend),
 		},
-		Mac: application.MacOptions{
-			// A menu-bar application: no Dock icon, no main window.
-			ActivationPolicy: application.ActivationPolicyAccessory,
+		Services: []application.Service{application.NewService(dockIcon)},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: applicationID,
+			// Starting the application again shows the window of the one that
+			// runs already.
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				application.Get().Event.Emit(eventOpen)
+			},
 		},
 	})
+	if runtime.GOOS == "darwin" {
+		// macOS shows one menu bar for the application, and takes shortcuts
+		// such as copy and quit from it.
+		menu := app.NewMenu()
+		menu.AddRole(application.AppMenu)
+		menu.AddRole(application.FileMenu)
+		menu.AddRole(application.EditMenu)
+		menu.AddRole(application.WindowMenu)
+		app.Menu.Set(menu)
+	}
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:            "sessions",
+		Name:      "main",
+		Title:     "Mutascope",
+		URL:       "/",
+		Width:     900,
+		Height:    600,
+		MinWidth:  640,
+		MinHeight: 400,
+	})
+	showWindow := func() {
+		dockIcon.ShowAppIcon()
+		window.Show()
+		window.Focus()
+	}
+	// Closing the window hides it; the application lives on in the tray. On
+	// macOS it has a Dock icon only while the window is open.
+	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		event.Cancel()
+		window.Hide()
+		dockIcon.HideAppIcon()
+	})
+
+	dropdown := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:            "dropdown",
 		Title:           "Mutascope",
+		URL:             "/dropdown.html",
 		Width:           400,
 		Height:          460,
 		Frameless:       true,
@@ -75,39 +129,51 @@ func main() {
 			HiddenOnTaskbar: true,
 		},
 	})
-	// Closing the window hides it; the application lives in the tray.
-	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		window.Hide()
+	dropdown.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		event.Cancel()
+		dropdown.Hide()
+	})
+	app.Event.On(eventOpen, func(*application.CustomEvent) {
+		dropdown.Hide()
+		showWindow()
 	})
 
 	menu := app.NewMenu()
+	menu.Add("Open Mutascope").OnClick(func(*application.Context) { showWindow() })
+	menu.AddSeparator()
 	menu.Add("Quit").OnClick(func(*application.Context) { app.Quit() })
 
 	tray := app.SystemTray.New()
 	tray.SetIcon(trayIcon(stateUnavailable))
 	tray.SetTooltip("Mutascope")
 	tray.SetMenu(menu)
-	tray.AttachWindow(window).WindowOffset(5)
+	tray.AttachWindow(dropdown).WindowOffset(5)
 	if runtime.GOOS == "linux" {
 		// On Linux the label names the tray item, and it would be "Wails".
 		// Elsewhere a label is text beside the icon, which is not wanted.
 		tray.SetLabel("Mutascope")
 	}
 
+	viewer := viewer{home: home, locate: func(endpoint session.Endpoint) server.Server {
+		found, err := directory.Locate(app.Context(), endpoint)
+		if err != nil {
+			logger.Error("cannot name a server", "error", err)
+		}
+		return found
+	}}
 	presenter := newPresenter(&wailsScreen{app: app, tray: tray, logger: logger})
 
 	// The front end asks for the view when it has loaded.
 	//
 	// A replay also shows the tray again. Wails does not say when the tray is
-	// ready, and a view shown before that is lost on it. A loaded front end
-	// makes a ready tray likely; an opened window makes it certain, because
-	// the window opens from the tray.
+	// ready, and a view shown before that is lost on it. A loaded page makes a
+	// ready tray likely; an opened dropdown makes it certain, because the
+	// dropdown opens from the tray.
 	app.Event.On(eventReady, func(*application.CustomEvent) {
 		logger.Debug("front end ready")
 		presenter.replay()
 	})
-	window.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) {
+	dropdown.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) {
 		presenter.replay()
 	})
 	app.Event.On(eventFailed, func(event *application.CustomEvent) {
@@ -118,7 +184,10 @@ func main() {
 		go presenter.run(app.Context())
 		follower := daemon.Follower{Endpoint: endpoint, Interval: updateInterval}
 		go follower.Run(app.Context(), func(update daemon.Update) {
-			presenter.show(newView(update))
+			if err := directory.Refresh(app.Context()); err != nil {
+				logger.Error("cannot name all servers", "error", err)
+			}
+			presenter.show(viewer.view(update))
 		})
 	})
 
@@ -153,6 +222,6 @@ func (s *wailsScreen) setTooltip(text string) {
 }
 
 func (s *wailsScreen) draw(current view) {
-	s.logger.Debug("view", "state", current.State, "sessions", len(current.Sessions), "message", current.Message)
+	s.logger.Debug("view", "state", current.State, "syncs", len(current.Syncs), "servers", len(current.Servers), "message", current.Message)
 	s.app.Event.Emit(eventView, current)
 }

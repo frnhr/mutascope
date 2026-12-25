@@ -1,0 +1,88 @@
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+header > .mark {
+  width: 14px;
+  height: 14px;
+}
+
+h1 {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+h1::first-letter {
+  text-transform: uppercase;
+}
+
+#counts {
+  display: flex;
+  gap: 12px;
+}
+
+#counts li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+#counts .mark {
+  width: 8px;
+  height: 8px;
+}
+
+main {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.sync {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sync:hover,
+#open:hover {
+  background: var(--hover);
+}
+
+.sync .name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync .state {
+  color: var(--state-text);
+  font-size: 12px;
+}
+
+.sync .path,
+.sync .detail {
+  grid-column: 2 / -1;
+  font-size: 12px;
+}
+
+#open {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}

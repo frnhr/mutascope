@@ -1,0 +1,136 @@
+body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 14px 8px 10px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+nav h2 {
+  padding: 0 8px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.entry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.entry .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry .number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.entry:hover,
+.entry[aria-current="true"] {
+  background: var(--hover);
+}
+
+.entry[aria-current="true"] .name {
+  font-weight: 600;
+}
+
+#mutagen {
+  margin-top: auto;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+main {
+  min-height: 0;
+  padding: 18px 24px 24px;
+  overflow-y: auto;
+}
+
+main header {
+  margin-bottom: 12px;
+}
+
+h1 {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+#address {
+  color: var(--muted);
+}
+
+#address:empty {
+  display: none;
+}
+
+.sync {
+  display: grid;
+  grid-template-columns: 10px minmax(0, auto) minmax(0, 1fr);
+  column-gap: 11px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sync > .mark {
+  align-self: center;
+}
+
+.sync .name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync .detail {
+  text-align: right;
+  font-size: 12px;
+}
+
+.links {
+  grid-column: 2 / -1;
+}
+
+/* A session: two places, and the direction in which changes go. */
+.link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding-top: 2px;
+  font-size: 12px;
+}
+
+.link svg {
+  width: 40px;
+  height: 9px;
+  overflow: visible;
+}
+
+.link svg path {
+  fill: none;
+  stroke: var(--state);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

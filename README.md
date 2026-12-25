@@ -12,7 +12,7 @@ Mutascope is an independent project. It is not affiliated with Mutagen or Docker
 
 Early development. See the [roadmap](spec/07-roadmap.md).
 
-Working today: `mutascope status`, `mutascope watch`, and a tray icon with a session list. They need a running Mutagen 0.18.1 daemon.
+Working today: `mutascope status`, `mutascope watch`, and a window and tray icon that show all syncs. They need a running Mutagen 0.18.1 daemon.
 
 ## What it will do
 
@@ -60,7 +60,7 @@ golangci-lint run
 go run .
 ```
 
-`frontend/index.html?preview` shows the session list with sample data in any browser.
+`frontend/index.html?preview` and `frontend/dropdown.html?preview` show the window and the dropdown with sample data in any browser.
 
 The icon's only source is `frontend/favicon.svg`. After changing it, run `build/render-icon.sh` (macOS with ImageMagick).
 
