@@ -4,8 +4,10 @@
 package main
 
 import (
+	"crypto/sha256"
 	"embed"
 	"flag"
+	"fmt"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -49,8 +51,16 @@ const (
 // mainPage is the page of the window.
 const mainPage = "/"
 
-// applicationID identifies the application to the operating system.
+// applicationID identifies the application to the operating system. It is also
+// in build/macos/Info.plist.
 const applicationID = "io.github.frnhr.mutascope"
+
+// instanceID identifies the running application. There is one for each Mutagen
+// daemon, so the test of the application does not meet an installed one.
+func instanceID(endpoint string) string {
+	// The letter is for D-Bus, where no part of a name starts with a digit.
+	return fmt.Sprintf("%s.d%x", applicationID, sha256.Sum256([]byte(endpoint)))
+}
 
 func main() {
 	frontend, err := fs.Sub(embedded, "frontend")
@@ -89,7 +99,7 @@ func main() {
 		Mac:      application.MacOptions{ActivationPolicy: policy},
 		Services: []application.Service{application.NewService(dockIcon)},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: applicationID,
+			UniqueID: instanceID(endpoint),
 			// Starting the application again shows the window of the one that
 			// runs already.
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
