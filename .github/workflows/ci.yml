@@ -28,6 +28,34 @@ jobs:
       - run: go test ./...
       - run: go build ./cmd/mutascope
 
+  ui:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ui/go.mod
+          cache-dependency-path: ui/go.sum
+      - name: Install GTK 4 and WebKitGTK 6.0
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -tags production .
+      # Here, not in the lint job, because it needs the GTK packages.
+      - uses: golangci/golangci-lint-action@v9
+        if: runner.os == 'Linux'
+        with:
+          version: v2.16.0
+          working-directory: ui
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -40,14 +68,18 @@ jobs:
         with:
           version: v2.16.0
       - name: Check go.mod is tidy
-        run: go mod tidy -diff
+        run: |
+          go mod tidy -diff
+          cd ui && go mod tidy -diff
       - name: Check no SSPL code is linked
         run: |
-          for os in linux darwin windows; do
-            # A separate command, so that a failing "go list" fails the step.
-            packages=$(GOOS=$os go list -deps -test ./...)
-            if grep '/sspl/' <<< "$packages"; then
-              echo "SSPL-licensed Mutagen code is imported on $os"
-              exit 1
-            fi
+          for module in . ui; do
+            for os in linux darwin windows; do
+              # A separate command, so that a failing "go list" fails the step.
+              packages=$(cd $module && GOOS=$os go list -deps -test ./...)
+              if grep '/sspl/' <<< "$packages"; then
+                echo "SSPL-licensed Mutagen code is imported by module $module on $os"
+                exit 1
+              fi
+            done
           done
