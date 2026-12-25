@@ -24,6 +24,9 @@ func validate(state *synchronization.State) error {
 		return errors.New("nil session")
 	case !identifier.IsValid(state.Session.Identifier):
 		return errors.New("invalid session identifier")
+	case !state.Session.Version.Supported():
+		// The defaults of an unknown version panic.
+		return errors.New("unknown session version")
 	case state.AlphaState == nil:
 		return errors.New("nil alpha state")
 	case state.BetaState == nil:

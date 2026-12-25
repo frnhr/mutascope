@@ -8,8 +8,7 @@ const SyncLabel = "mutascope.sync"
 // Sync is what a user sets up: one or more sessions that belong together, for
 // example a folder, and a subfolder of it that goes in one direction only.
 type Sync struct {
-	// ID identifies the sync among all syncs: the value of SyncLabel, or the
-	// identifier of its session if that has no label.
+	// ID identifies the sync among all syncs.
 	ID string
 	// Name is what to call the sync.
 	Name string
@@ -24,9 +23,12 @@ func GroupSyncs(sessions []Session) []Sync {
 	var syncs []Sync
 	positions := map[string]int{}
 	for _, item := range sessions {
-		id, name := item.Labels[SyncLabel], item.Labels[SyncLabel]
-		if id == "" {
-			id, name = item.Identifier, item.Label()
+		// The prefixes keep a label apart from a session with the same
+		// identifier.
+		name := item.Labels[SyncLabel]
+		id := "label:" + name
+		if name == "" {
+			id, name = "session:"+item.Identifier, item.Label()
 		}
 		position, known := positions[id]
 		if !known {

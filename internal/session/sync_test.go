@@ -19,6 +19,7 @@ func TestGroupSyncs(t *testing.T) {
 		{Identifier: "sync_unnamed", Status: StatusScanning, Labels: map[string]string{"host": "example"}},
 		broken,
 		{Identifier: "sync_empty", Name: "empty", Status: StatusWatching, Labels: map[string]string{SyncLabel: ""}},
+		{Identifier: "sync_trick", Name: "trick", Status: StatusWatching, Labels: map[string]string{SyncLabel: "sync_docs"}},
 	})
 
 	type summary struct {
@@ -26,10 +27,11 @@ func TestGroupSyncs(t *testing.T) {
 		sessions []string
 	}
 	want := []summary{
-		{"shop", "shop", []string{"shop-media", "shop-code"}},
-		{"sync_unnamed", "sync_unnamed", []string{"sync_unnamed"}},
-		{"sync_docs", "docs", []string{"docs"}},
-		{"sync_empty", "empty", []string{"empty"}},
+		{"label:shop", "shop", []string{"shop-media", "shop-code"}},
+		{"session:sync_unnamed", "sync_unnamed", []string{"sync_unnamed"}},
+		{"session:sync_docs", "docs", []string{"docs"}},
+		{"session:sync_empty", "empty", []string{"empty"}},
+		{"label:sync_docs", "sync_docs", []string{"trick"}},
 	}
 	if len(syncs) != len(want) {
 		t.Fatalf("got %d syncs, want %d: %+v", len(syncs), len(want), syncs)

@@ -90,6 +90,7 @@ func TestValidateAcceptsSSPLOnlyConfiguration(t *testing.T) {
 
 func TestValidateRejects(t *testing.T) {
 	cases := map[string]func(*synchronization.State){
+		"unknown version":    func(state *synchronization.State) { state.Session.Version = 99 },
 		"nil session":        func(state *synchronization.State) { state.Session = nil },
 		"empty identifier":   func(state *synchronization.State) { state.Session.Identifier = "" },
 		"invalid identifier": func(state *synchronization.State) { state.Session.Identifier = "not-an-id" },
