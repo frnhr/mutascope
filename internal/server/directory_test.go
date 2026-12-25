@@ -137,24 +137,32 @@ func TestUpdateReportsChanges(t *testing.T) {
 
 func TestUpdateFollowsTheConfiguration(t *testing.T) {
 	folder := t.TempDir()
-	directory := &Directory{path: writeConfig(t, folder, "config", "Include parts/*\n"), custom: true}
+	directory := &Directory{path: filepath.Join(folder, "config"), custom: true}
 	host := func(name string) string { return "Host " + name + "\n    HostName 192.0.2.10\n    User dev\n" }
 	endpoint := remote("dev", "192.0.2.10", 0)
+	expect := func(want string) {
+		t.Helper()
+		if got := named(t, directory, endpoint).Name; got != want {
+			t.Errorf("name = %q, want %q", got, want)
+		}
+	}
 
-	if got := named(t, directory, endpoint).Name; got != "192.0.2.10" {
-		t.Errorf("name = %q, want the host name", got)
+	writeConfig(t, folder, "config", "")
+	expect("192.0.2.10")
+	writeConfig(t, folder, "config", host("before"))
+	expect("before")
+	writeConfig(t, folder, "config", host("after"))
+	expect("after")
+
+	if runtime.GOOS == "windows" {
+		// The ssh of Git for Windows does not see that C:/ starts an absolute
+		// path, and it takes others from ~/.ssh.
+		return
 	}
-	// OpenSSH takes relative includes from ~/.ssh, whatever -F says, so the
-	// include has to be absolute for ssh to read it.
-	writeConfig(t, folder, "config", "Include "+filepath.ToSlash(folder)+"/parts/*\n")
-	writeConfig(t, folder, "parts/first", host("before"))
-	if got := named(t, directory, endpoint).Name; got != "before" {
-		t.Errorf("name with an included file = %q, want %q", got, "before")
-	}
-	writeConfig(t, folder, "parts/a-new-one", host("after"))
-	if got := named(t, directory, endpoint).Name; got != "after" {
-		t.Errorf("name with another included file = %q, want %q", got, "after")
-	}
+	writeConfig(t, folder, "config", "Include "+folder+"/parts/*\n")
+	expect("192.0.2.10")
+	writeConfig(t, folder, "parts/new", host("included"))
+	expect("included")
 }
 
 // Without a usable ssh, a server goes by its host name. The failure is
