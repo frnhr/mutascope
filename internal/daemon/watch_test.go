@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	synchronizationsvc "github.com/mutagen-io/mutagen/pkg/service/synchronization"
 )
 
 // scriptedLister answers List calls from a script. After the script it fails
@@ -207,6 +209,41 @@ func TestWatchChecksQuietDaemon(t *testing.T) {
 	}
 	if want := []uint64{0, 1, 0, 1, 0, 4, 0}; !slices.Equal(lister.previousIndexes, want) {
 		t.Errorf("previous indexes = %v, want %v", lister.previousIndexes, want)
+	}
+}
+
+// The quiet limit and the request timeout are timers of the client, not
+// deadlines sent to the daemon. The daemon's copy of a deadline can end the
+// call first, with an error that does not say that the time was up.
+func TestWatchOfQuietDaemonSendsNoDeadline(t *testing.T) {
+	shortQuietLimit(t)
+	fake, endpoint := startFakeDaemon(t)
+	fake.listResponse = &synchronizationsvc.ListResponse{StateIndex: 7}
+	fake.waitAfterFirstList = true
+	client := connect(t, endpoint)
+
+	// Cancelled, not given a deadline, so that any deadline comes from Watch.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer time.AfterFunc(300*time.Millisecond, cancel).Stop()
+	handled := 0
+	err := Watch(ctx, client, Query{}, 0, func(Snapshot) error {
+		handled++
+		return nil
+	})
+
+	if err != nil {
+		t.Errorf("Watch error = %v, want nil after a quiet watch", err)
+	}
+	if handled != 1 {
+		t.Errorf("handled %d snapshots, want 1: the checks find no change", handled)
+	}
+	fake.lock.Lock()
+	defer fake.lock.Unlock()
+	if len(fake.listRequests) < 4 {
+		t.Errorf("the daemon got %d List calls, want the first and at least one check after a wait", len(fake.listRequests))
+	}
+	if fake.listDeadlines != 0 {
+		t.Errorf("%d List calls carried a deadline, want none", fake.listDeadlines)
 	}
 }
 

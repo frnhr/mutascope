@@ -34,9 +34,12 @@ type fakeDaemon struct {
 	listResponse *synchronizationsvc.ListResponse
 	listError    error
 	listRequests []*synchronizationsvc.ListRequest
+	// listDeadlines counts List calls that arrived with a deadline.
+	listDeadlines int
 
-	// With waitAfterFirstList set, the first List call is answered and later
-	// ones wait for their cancellation, as with a daemon without changes.
+	// With waitAfterFirstList set, the first List call is answered, and later
+	// ones that wait for a change wait for their cancellation, as with a
+	// daemon without changes.
 	waitAfterFirstList bool
 
 	// With listArrived set, List reports each arriving call on it and then
@@ -71,7 +74,10 @@ func (f *fakeDaemon) List(ctx context.Context, request *synchronizationsvc.ListR
 
 	f.lock.Lock()
 	f.listRequests = append(f.listRequests, request)
-	wait := f.waitAfterFirstList && len(f.listRequests) > 1
+	if _, hasDeadline := ctx.Deadline(); hasDeadline {
+		f.listDeadlines++
+	}
+	wait := f.waitAfterFirstList && len(f.listRequests) > 1 && request.PreviousStateIndex != 0
 	response, err := f.listResponse, f.listError
 	f.lock.Unlock()
 

@@ -64,10 +64,10 @@ func list(ctx context.Context, lister Lister, query Query, previousIndex uint64)
 	if previousIndex == 0 {
 		return lister.List(ctx, query, 0)
 	}
-	waitCtx, cancel := context.WithTimeout(ctx, quietLimit)
-	defer cancel()
+	waitCtx, quiet, stop := withTimer(ctx, quietLimit)
+	defer stop()
 	snapshot, err := lister.List(waitCtx, query, previousIndex)
-	if ctx.Err() != nil || waitCtx.Err() == nil {
+	if ctx.Err() != nil || !quiet() {
 		return snapshot, err
 	}
 	return lister.List(ctx, query, 0)

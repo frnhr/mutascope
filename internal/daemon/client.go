@@ -191,6 +191,26 @@ func checkVersion(ctx context.Context, connection *grpc.ClientConn) error {
 	return nil
 }
 
+// withTimer returns a context that is cancelled after timeout, a function that
+// reports whether that has happened, and one that releases the timer.
+//
+// A deadline would do the same, but gRPC sends a deadline to the daemon. The
+// daemon's copy can expire first and end the call with its own error, such as
+// "context canceled", which does not say that the time was up.
+func withTimer(ctx context.Context, timeout time.Duration) (context.Context, func() bool, func()) {
+	timerCtx, cancel := context.WithCancel(ctx)
+	var expired atomic.Bool
+	timer := time.AfterFunc(timeout, func() {
+		expired.Store(true)
+		cancel()
+	})
+	stop := func() {
+		timer.Stop()
+		cancel()
+	}
+	return timerCtx, expired.Load, stop
+}
+
 // Close closes the connection.
 func (c *Client) Close() error {
 	err := c.connection.Close()
@@ -243,18 +263,18 @@ func (c *Client) List(ctx context.Context, query Query, previousIndex uint64) (S
 		}
 	}
 
-	callCtx := ctx
+	callCtx, timedOut := ctx, func() bool { return false }
 	if previousIndex == 0 {
-		var cancel context.CancelFunc
-		callCtx, cancel = context.WithTimeout(ctx, requestTimeout)
-		defer cancel()
+		var stop func()
+		callCtx, timedOut, stop = withTimer(ctx, requestTimeout)
+		defer stop()
 	}
 	response, err := c.synchronization.List(callCtx, request)
 	if err != nil {
 		switch {
 		case ctx.Err() != nil:
 			return Snapshot{}, ctx.Err()
-		case callCtx.Err() != nil:
+		case timedOut():
 			return Snapshot{}, fmt.Errorf("the Mutagen daemon did not answer within %v", requestTimeout)
 		case status.Code(err) == codes.Unavailable:
 			return Snapshot{}, ErrConnectionLost
